@@ -15,6 +15,7 @@ from .api import (
     FirenetAuthError,
     FirenetClient,
     FirenetError,
+    FirenetNotInComfortError,
     Stove,
     StoveStatus,
 )
@@ -66,6 +67,11 @@ class FirenetCoordinator(DataUpdateCoordinator[StoveStatus]):
         async with self._write_lock:
             try:
                 await self.client.set_controls(self.stove.id, changes)
+            except FirenetNotInComfortError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="target_temperature_needs_comfort",
+                ) from err
             except FirenetError as err:
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,

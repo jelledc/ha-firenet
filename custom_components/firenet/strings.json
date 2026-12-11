@@ -90,6 +90,9 @@
   "exceptions": {
     "write_failed": {
       "message": "Couldn't change the stove: {error}"
+    },
+    "target_temperature_needs_comfort": {
+      "message": "The target temperature can only be set in the Comfort preset."
     }
   }
 }

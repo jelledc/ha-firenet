@@ -13,8 +13,12 @@ import aiohttp
 from yarl import URL
 
 from .controls import ControlChanges
-from .errors import FirenetAuthError, FirenetConnectionError
-from .status import StoveStatus
+from .errors import (
+    FirenetAuthError,
+    FirenetConnectionError,
+    FirenetNotInComfortError,
+)
+from .status import OperatingMode, StoveStatus
 
 BASE_URL = "https://www.rika-firenet.com"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
@@ -157,6 +161,9 @@ class FirenetClient:
     async def set_controls(self, stove_id: str, changes: ControlChanges) -> None:
         """Change only the given controls; every other control keeps its value.
 
+        Raises FirenetNotInComfortError, posting nothing, if the target
+        temperature is to change while the stove isn't (or won't be) in Comfort.
+
         Firenet replaces the whole controls object and locks it by `revision`,
         so the controls are re-read right before the write. If another writer
         got in between ("Revision N is outdated!"), it is tried once more.
@@ -171,6 +178,15 @@ class FirenetClient:
 
     async def _write_controls(self, stove_id: str, changes: ControlChanges) -> None:
         current = await self.get_status(stove_id)
+        # The stove only regulates to the target temperature in Comfort: refuse
+        # rather than store a setpoint it would silently ignore.
+        mode = changes.operating_mode
+        if mode is None:
+            mode = current.operating_mode
+        if changes.target_temperature is not None and mode != OperatingMode.COMFORT:
+            raise FirenetNotInComfortError(
+                f"The stove is in operating mode {mode!r}, not Comfort"
+            )
         controls = {**current.controls, **changes.to_wire()}
         status, body = await self._fetch(
             "POST",

@@ -11,3 +11,7 @@ class FirenetAuthError(FirenetError):
 
 class FirenetConnectionError(FirenetError):
     """Firenet could not be reached, or answered in an unexpected way."""
+
+
+class FirenetNotInComfortError(FirenetError):
+    """The target temperature was to change while the stove isn't in Comfort."""

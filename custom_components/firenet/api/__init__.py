@@ -2,7 +2,12 @@
 
 from .client import BASE_URL, FirenetClient, Stove
 from .controls import ControlChanges
-from .errors import FirenetAuthError, FirenetConnectionError, FirenetError
+from .errors import (
+    FirenetAuthError,
+    FirenetConnectionError,
+    FirenetError,
+    FirenetNotInComfortError,
+)
 from .status import OperatingMode, StoveState, StoveStatus, parse_temperature
 
 __all__ = [
@@ -12,6 +17,7 @@ __all__ = [
     "FirenetClient",
     "FirenetConnectionError",
     "FirenetError",
+    "FirenetNotInComfortError",
     "OperatingMode",
     "Stove",
     "StoveState",

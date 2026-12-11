@@ -436,6 +436,23 @@ async def test_a_target_temperature_outside_comfort_is_refused(
     assert posted_controls(aioclient_mock) == []
 
 
+@pytest.mark.parametrize("operating_mode", [0, 1, 3])
+async def test_a_target_temperature_is_refused_when_the_stove_just_left_comfort(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, operating_mode
+) -> None:
+    # Comfort at the last poll, but someone changed the mode in the app since.
+    await setup_in_mode(hass, aioclient_mock, 2)
+    aioclient_mock.clear_requests()
+    status(aioclient_mock, status_json(controls={"operatingMode": operating_mode}))
+    controls_accepted(aioclient_mock)
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await set_temperature(hass, 22)
+
+    assert raised.value.translation_key == "target_temperature_needs_comfort"
+    assert posted_controls(aioclient_mock) == []
+
+
 @pytest.mark.parametrize("temperature", [13.5, 28.5])
 async def test_a_target_temperature_outside_14_to_28_is_refused(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, temperature

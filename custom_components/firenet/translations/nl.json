@@ -90,6 +90,9 @@
   "exceptions": {
     "write_failed": {
       "message": "Kon de kachel niet aanpassen: {error}"
+    },
+    "target_temperature_needs_comfort": {
+      "message": "De doeltemperatuur kan alleen in de Comfort-preset worden ingesteld."
     }
   }
 }
