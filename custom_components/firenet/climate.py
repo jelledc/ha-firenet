@@ -35,7 +35,7 @@ async def async_setup_entry(
 
 
 class FirenetClimate(FirenetEntity, ClimateEntity):
-    """Heat when the stove is on, Off when it's off."""
+    """Heat or Off by the stove's on/off; presets are Firenet's operating modes."""
 
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
     _attr_preset_modes = list(PRESETS.values())
