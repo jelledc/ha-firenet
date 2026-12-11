@@ -35,12 +35,11 @@ class FirenetConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             await self.async_set_unique_id(user_input[CONF_EMAIL].lower())
             self._abort_if_unique_id_configured()
-            stoves, error = await self._validate(
-                user_input[CONF_EMAIL], user_input[CONF_PASSWORD]
+            stove = await self._validate(
+                user_input[CONF_EMAIL], user_input[CONF_PASSWORD], errors
             )
-            if not error:
-                return self.async_create_entry(title=stoves[0].name, data=user_input)
-            errors["base"] = error
+            if stove:
+                return self.async_create_entry(title=stove.name, data=user_input)
 
         return self.async_show_form(
             step_id="user", data_schema=USER_SCHEMA, errors=errors
@@ -57,15 +56,12 @@ class FirenetConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         entry = self._get_reauth_entry()
-        if user_input is not None:
-            _, error = await self._validate(
-                entry.data[CONF_EMAIL], user_input[CONF_PASSWORD]
+        if user_input is not None and await self._validate(
+            entry.data[CONF_EMAIL], user_input[CONF_PASSWORD], errors
+        ):
+            return self.async_update_reload_and_abort(
+                entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]}
             )
-            if not error:
-                return self.async_update_reload_and_abort(
-                    entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]}
-                )
-            errors["base"] = error
 
         return self.async_show_form(
             step_id="reauth_confirm",
@@ -74,14 +70,24 @@ class FirenetConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"email": entry.data[CONF_EMAIL]},
         )
 
-    async def _validate(self, email: str, password: str) -> tuple[list[Stove], str]:
-        """Log in and list the stoves; the error key is empty when all is well."""
+    async def _validate(
+        self, email: str, password: str, errors: dict[str, str]
+    ) -> Stove | None:
+        """Log in and find the stove v1 uses: the account's first.
+
+        On failure, returns None and puts the reason in `errors`.
+        """
         client = FirenetClient(async_create_clientsession(self.hass), email, password)
         try:
             await client.login()
             stoves = await client.list_stoves()
         except FirenetAuthError:
-            return [], "invalid_auth"
+            errors["base"] = "invalid_auth"
+            return None
         except FirenetConnectionError:
-            return [], "cannot_connect"
-        return stoves, "" if stoves else "no_stoves"
+            errors["base"] = "cannot_connect"
+            return None
+        if not stoves:
+            errors["base"] = "no_stoves"
+            return None
+        return stoves[0]
