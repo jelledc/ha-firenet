@@ -35,6 +35,11 @@
     }
   },
   "entity": {
+    "number": {
+      "heating_power": {
+        "name": "Heating power"
+      }
+    },
     "sensor": {
       "room_temperature": {
         "name": "Room temperature"

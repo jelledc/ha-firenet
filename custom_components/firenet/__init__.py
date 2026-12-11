@@ -13,7 +13,7 @@ from .api import FirenetAuthError, FirenetClient, FirenetConnectionError
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import FirenetCoordinator
 
-PLATFORMS = [Platform.CLIMATE, Platform.SENSOR]
+PLATFORMS = [Platform.CLIMATE, Platform.NUMBER, Platform.SENSOR]
 
 type FirenetConfigEntry = ConfigEntry[FirenetCoordinator]
 
