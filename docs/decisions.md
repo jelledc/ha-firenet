@@ -26,7 +26,7 @@ Single stove.
 
 - **Climate entity**
   - HVAC modes: only **Off** and **Heat**, mapped to `onOff`.
-  - Presets: Firenet's own modes **Manual**, **Automatic** and **Comfort** (`operatingMode` 0/1/2), labelled in English and Dutch as the Firenet app shows them. HVAC "Auto" is not used, because in Home Assistant it means something other than Firenet's Automatic.
+  - Presets: Firenet's own modes **Manual**, **Automatic** and **Comfort** (`operatingMode` 0/1/2), labelled in English and Dutch. The Dutch labels for presets and stove states are our own, not the Firenet app's: the owner compared them on 2026-12-11 and found ours clearer. HVAC "Auto" is not used, because in Home Assistant it means something other than Firenet's Automatic.
   - Target temperature only in Comfort. The stove ignores it in Manual.
 - **Heating power %**: a number entity, used by Manual and Automatic.
 - **Sensors**: room temperature, stove status, consumption, runtime, error code.
