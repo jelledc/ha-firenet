@@ -113,3 +113,59 @@ async def test_error_code_reports_the_status_error(
     await setup_entry(hass)
 
     assert hass.states.get(ERROR_CODE).state == shown
+
+
+async def test_frost_protection_comes_before_the_main_state(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    _firenet_with_status(
+        aioclient_mock,
+        status_json(
+            sensors={
+                "statusFrostStarted": True,
+                "statusMainState": 4,
+                "statusSubState": 0,
+            }
+        ),
+    )
+
+    await setup_entry(hass)
+
+    assert hass.states.get(STOVE_STATUS).state == "frost_protection"
+
+
+@pytest.mark.parametrize(
+    ("operating_mode", "bake_target", "oven", "shown"),
+    [
+        (3, "220", "215", "baking"),  # within 10 °C of the bake target
+        (3, "220", "225", "baking"),  # above the target counts too
+        (3, "220", "210", "heating_up"),
+        (3, "220", "150", "heating_up"),
+        (3, "1024", "150", "running"),  # no bake target: not bake mode
+        (3, "220", "1024", "running"),  # no oven sensor: not bake mode
+        (2, "220", "150", "running"),  # comfort, not bake mode
+    ],
+)
+async def test_running_in_bake_mode_shows_baking_or_heating_up(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    operating_mode,
+    bake_target,
+    oven,
+    shown,
+) -> None:
+    _firenet_with_status(
+        aioclient_mock,
+        status_json(
+            controls={"operatingMode": operating_mode, "bakeTemperature": bake_target},
+            sensors={
+                "statusMainState": 4,
+                "statusSubState": 0,
+                "inputBakeTemperature": oven,
+            },
+        ),
+    )
+
+    await setup_entry(hass)
+
+    assert hass.states.get(STOVE_STATUS).state == shown

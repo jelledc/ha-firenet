@@ -31,12 +31,15 @@
       "status": {
         "name": "Status",
         "state": {
+          "frost_protection": "Frost protection",
           "off": "Stove off",
           "standby": "Standby",
           "external_request": "External request",
           "ignition": "Ignition on",
           "starting_up": "Starting up",
           "running": "Running",
+          "heating_up": "Heating up",
+          "baking": "Baking",
           "clean": "Clean",
           "big_clean": "Big clean",
           "burn_off": "Burn off",

@@ -31,12 +31,15 @@
       "status": {
         "name": "Status",
         "state": {
+          "frost_protection": "Vorstbeveiliging",
           "off": "Kachel uit",
           "standby": "Stand-by",
           "external_request": "Externe aanvraag",
           "ignition": "Ontsteking aan",
           "starting_up": "Opstarten",
           "running": "In bedrijf",
+          "heating_up": "Opwarmen",
+          "baking": "Bakken",
           "clean": "Reinigen",
           "big_clean": "Grote reiniging",
           "burn_off": "Uitbranden",

@@ -35,12 +35,15 @@ def parse_int(value: Any) -> int | None:
 class StoveState(StrEnum):
     """What the stove is doing, as RIKA's own web page names it."""
 
+    FROST_PROTECTION = "frost_protection"
     OFF = "off"
     STANDBY = "standby"
     EXTERNAL_REQUEST = "external_request"
     IGNITION = "ignition"
     STARTING_UP = "starting_up"
     RUNNING = "running"
+    HEATING_UP = "heating_up"
+    BAKING = "baking"
     CLEAN = "clean"
     BIG_CLEAN = "big_clean"
     BURN_OFF = "burn_off"
@@ -57,25 +60,52 @@ _IDLE_SUB_STATES = {
 _MAIN_STATES = {
     2: StoveState.IGNITION,
     3: StoveState.STARTING_UP,
-    4: StoveState.RUNNING,
     6: StoveState.BURN_OFF,
     **dict.fromkeys((11, 13, 14, 16, 17, 50), StoveState.SPLIT_LOG_CHECK),
     **dict.fromkeys((20, 21), StoveState.SPLIT_LOG_MODE),
 }
 
 
-def stove_state(sensors: Mapping[str, Any]) -> StoveState | None:
+# Operating mode 3 is bake mode (oven models).
+_BAKE_MODE = 3
+# Within this many °C of the bake target the oven is baking, not heating up.
+_BAKING_MARGIN = 10
+
+
+def stove_state(
+    controls: Mapping[str, Any], sensors: Mapping[str, Any]
+) -> StoveState | None:
     """RIKA's web-page algorithm over statusMainState / statusSubState.
 
     None for a combination the algorithm doesn't name.
     """
+    if sensors.get("statusFrostStarted") is True:
+        return StoveState.FROST_PROTECTION
     main = sensors.get("statusMainState")
     sub = sensors.get("statusSubState")
+    if main == 4:
+        return _running_state(controls, sensors)
     if main == 1:
         return _IDLE_SUB_STATES.get(sub)
     if main == 5:
         return StoveState.BIG_CLEAN if sub in (3, 4) else StoveState.CLEAN
     return _MAIN_STATES.get(main)
+
+
+def _running_state(
+    controls: Mapping[str, Any], sensors: Mapping[str, Any]
+) -> StoveState:
+    bake_target = parse_temperature(controls.get("bakeTemperature"))
+    oven = parse_temperature(sensors.get("inputBakeTemperature"))
+    if (
+        controls.get("operatingMode") != _BAKE_MODE
+        or bake_target is None
+        or oven is None
+    ):
+        return StoveState.RUNNING
+    if abs(oven - bake_target) < _BAKING_MARGIN:
+        return StoveState.BAKING
+    return StoveState.HEATING_UP
 
 
 @dataclass(frozen=True)
@@ -104,7 +134,7 @@ class StoveStatus:
             stove_id=str(body.get("stoveID", "")),
             name=str(body.get("name", "")),
             room_temperature=parse_temperature(sensors.get("inputRoomTemperature")),
-            state=stove_state(sensors),
+            state=stove_state(body.get("controls") or {}, sensors),
             pellet_consumption=parse_int(sensors.get("parameterFeedRateTotal")),
             runtime=parse_int(sensors.get("parameterRuntimePellets")),
             error_code=parse_int(sensors.get("statusError")),
