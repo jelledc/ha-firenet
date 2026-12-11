@@ -175,9 +175,11 @@ def test_every_config_flow_message_is_translated_in_english_and_dutch() -> None:
 
     for section, keys in {
         "error": {"invalid_auth", "cannot_connect", "no_stoves"},
-        "abort": {"already_configured"},
+        "abort": {"already_configured", "reauth_successful"},
     }.items():
         assert keys <= english[section].keys()
         assert keys <= dutch[section].keys()
-    english_fields = english["step"]["user"]["data"].keys()
-    assert english_fields == dutch["step"]["user"]["data"].keys()
+    for step in ("user", "reauth_confirm"):
+        english_fields = english["step"][step]["data"].keys()
+        assert english_fields == dutch["step"][step]["data"].keys()
+    assert english["step"]["reauth_confirm"]["data"].keys() == {"password"}

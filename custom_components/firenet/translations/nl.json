@@ -12,6 +12,16 @@
           "email": "Het e-mailadres waarmee je je aanmeldt bij Firenet.",
           "password": "Je Firenet-wachtwoord."
         }
+      },
+      "reauth_confirm": {
+        "title": "Voer je Firenet-wachtwoord opnieuw in",
+        "description": "Firenet aanvaardt het opgeslagen wachtwoord voor {email} niet meer. Voer je huidige Firenet-wachtwoord in.",
+        "data": {
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "password": "Je huidige Firenet-wachtwoord."
+        }
       }
     },
     "error": {
@@ -20,13 +30,42 @@
       "no_stoves": "Er is geen kachel gevonden op dit Firenet-account."
     },
     "abort": {
-      "already_configured": "Account is al geconfigureerd"
+      "already_configured": "Account is al geconfigureerd",
+      "reauth_successful": "Herauthenticatie geslaagd"
     }
   },
   "entity": {
     "sensor": {
       "room_temperature": {
         "name": "Kamertemperatuur"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "frost_protection": "Vorstbeveiliging",
+          "off": "Kachel uit",
+          "standby": "Stand-by",
+          "external_request": "Externe aanvraag",
+          "ignition": "Ontsteking aan",
+          "starting_up": "Opstarten",
+          "running": "In bedrijf",
+          "heating_up": "Opwarmen",
+          "baking": "Bakken",
+          "clean": "Reinigen",
+          "big_clean": "Grote reiniging",
+          "burn_off": "Uitbranden",
+          "split_log_check": "Houtblokcontrole",
+          "split_log_mode": "Houtblokmodus"
+        }
+      },
+      "pellet_consumption": {
+        "name": "Pelletverbruik"
+      },
+      "runtime": {
+        "name": "Branduren"
+      },
+      "error_code": {
+        "name": "Foutcode"
       }
     }
   },

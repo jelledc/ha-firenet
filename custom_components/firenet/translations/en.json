@@ -12,6 +12,16 @@
           "email": "The email address you sign in to Firenet with.",
           "password": "Your Firenet password."
         }
+      },
+      "reauth_confirm": {
+        "title": "Re-enter your Firenet password",
+        "description": "Firenet no longer accepts the password stored for {email}. Enter your current Firenet password.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "Your current Firenet password."
+        }
       }
     },
     "error": {
@@ -20,13 +30,42 @@
       "no_stoves": "No stove was found on this Firenet account."
     },
     "abort": {
-      "already_configured": "Account is already configured"
+      "already_configured": "Account is already configured",
+      "reauth_successful": "Re-authentication was successful"
     }
   },
   "entity": {
     "sensor": {
       "room_temperature": {
         "name": "Room temperature"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "frost_protection": "Frost protection",
+          "off": "Stove off",
+          "standby": "Standby",
+          "external_request": "External request",
+          "ignition": "Ignition on",
+          "starting_up": "Starting up",
+          "running": "Running",
+          "heating_up": "Heating up",
+          "baking": "Baking",
+          "clean": "Clean",
+          "big_clean": "Big clean",
+          "burn_off": "Burn off",
+          "split_log_check": "Split log check",
+          "split_log_mode": "Split log mode"
+        }
+      },
+      "pellet_consumption": {
+        "name": "Pellet consumption"
+      },
+      "runtime": {
+        "name": "Runtime"
+      },
+      "error_code": {
+        "name": "Error code"
       }
     }
   },

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
 # Firenet sends "1024" for a temperature it has no sensor or setting for.
@@ -21,6 +22,92 @@ def parse_temperature(value: Any) -> float | None:
     return None if number == NO_VALUE else number
 
 
+def parse_int(value: Any) -> int | None:
+    """A whole number that may arrive as a number or a string; None for junk."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return int(value)
+    except TypeError, ValueError:
+        return None
+
+
+class StoveState(StrEnum):
+    """What the stove is doing, as RIKA's own web page names it."""
+
+    FROST_PROTECTION = "frost_protection"
+    OFF = "off"
+    STANDBY = "standby"
+    EXTERNAL_REQUEST = "external_request"
+    IGNITION = "ignition"
+    STARTING_UP = "starting_up"
+    RUNNING = "running"
+    HEATING_UP = "heating_up"
+    BAKING = "baking"
+    CLEAN = "clean"
+    BIG_CLEAN = "big_clean"
+    BURN_OFF = "burn_off"
+    SPLIT_LOG_CHECK = "split_log_check"
+    SPLIT_LOG_MODE = "split_log_mode"
+
+
+_IDLE_SUB_STATES = {
+    0: StoveState.OFF,
+    1: StoveState.STANDBY,
+    2: StoveState.EXTERNAL_REQUEST,
+    3: StoveState.STANDBY,
+}
+_MAIN_STATES = {
+    2: StoveState.IGNITION,
+    3: StoveState.STARTING_UP,
+    6: StoveState.BURN_OFF,
+    **dict.fromkeys((11, 13, 14, 16, 17, 50), StoveState.SPLIT_LOG_CHECK),
+    **dict.fromkeys((20, 21), StoveState.SPLIT_LOG_MODE),
+}
+
+
+# Operating mode 3 is bake mode (oven models).
+_BAKE_MODE = 3
+# Within this many °C of the bake target the oven is baking, not heating up.
+_BAKING_MARGIN = 10
+
+
+def stove_state(
+    controls: Mapping[str, Any], sensors: Mapping[str, Any]
+) -> StoveState | None:
+    """RIKA's web-page algorithm over statusMainState / statusSubState.
+
+    None for a combination the algorithm doesn't name.
+    """
+    if sensors.get("statusFrostStarted") is True:
+        return StoveState.FROST_PROTECTION
+    main = parse_int(sensors.get("statusMainState"))
+    sub = parse_int(sensors.get("statusSubState"))
+    if main == 4:
+        return _running_state(controls, sensors)
+    if main == 1:
+        return _IDLE_SUB_STATES.get(sub)
+    if main == 5:
+        return StoveState.BIG_CLEAN if sub in (3, 4) else StoveState.CLEAN
+    return _MAIN_STATES.get(main)
+
+
+def _running_state(
+    controls: Mapping[str, Any], sensors: Mapping[str, Any]
+) -> StoveState:
+    bake_target = parse_temperature(controls.get("bakeTemperature"))
+    oven = parse_temperature(sensors.get("inputBakeTemperature"))
+    if (
+        parse_int(controls.get("operatingMode")) != _BAKE_MODE
+        or bake_target is None
+        or oven is None
+    ):
+        return StoveState.RUNNING
+    if abs(oven - bake_target) < _BAKING_MARGIN:
+        return StoveState.BAKING
+    return StoveState.HEATING_UP
+
+
 @dataclass(frozen=True)
 class StoveStatus:
     """One read of a stove's /status.
@@ -34,6 +121,10 @@ class StoveStatus:
     name: str
     room_temperature: float | None
     on: bool
+    state: StoveState | None
+    pellet_consumption: int | None
+    runtime: int | None
+    error_code: int | None
     controls: Mapping[str, Any]
     sensors: Mapping[str, Any]
 
@@ -46,6 +137,10 @@ class StoveStatus:
             name=str(body.get("name", "")),
             room_temperature=parse_temperature(sensors.get("inputRoomTemperature")),
             on=controls.get("onOff") is True,
+            state=stove_state(controls, sensors),
+            pellet_consumption=parse_int(sensors.get("parameterFeedRateTotal")),
+            runtime=parse_int(sensors.get("parameterRuntimePellets")),
+            error_code=parse_int(sensors.get("statusError")),
             controls=dict(controls),
             sensors=dict(sensors),
         )
