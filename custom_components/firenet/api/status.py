@@ -121,6 +121,7 @@ class StoveStatus:
     name: str
     room_temperature: float | None
     on: bool
+    operating_mode: int | None
     state: StoveState | None
     pellet_consumption: int | None
     runtime: int | None
@@ -137,6 +138,7 @@ class StoveStatus:
             name=str(body.get("name", "")),
             room_temperature=parse_temperature(sensors.get("inputRoomTemperature")),
             on=controls.get("onOff") is True,
+            operating_mode=parse_int(controls.get("operatingMode")),
             state=stove_state(controls, sensors),
             pellet_consumption=parse_int(sensors.get("parameterFeedRateTotal")),
             runtime=parse_int(sensors.get("parameterRuntimePellets")),

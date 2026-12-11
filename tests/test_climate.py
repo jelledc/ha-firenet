@@ -271,3 +271,36 @@ async def test_a_write_on_an_expired_session_logs_in_again_and_lands(
     assert [str(url) for method, url, *_ in aioclient_mock.mock_calls].count(
         LOGIN_URL
     ) == 1
+
+
+@pytest.mark.parametrize(
+    ("operating_mode", "preset"),
+    [(0, "manual"), (1, "automatic"), (2, "comfort"), ("2", "comfort")],
+)
+async def test_preset_shows_the_stoves_operating_mode(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, operating_mode, preset
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(aioclient_mock, status_json(controls={"operatingMode": operating_mode}))
+
+    await setup_entry(hass)
+
+    state = hass.states.get(CLIMATE)
+    assert state.attributes["preset_modes"] == ["manual", "automatic", "comfort"]
+    assert state.attributes["preset_mode"] == preset
+
+
+@pytest.mark.parametrize("operating_mode", [3, 7, None, "bake"])
+async def test_an_operating_mode_outside_firenets_three_shows_no_preset(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, operating_mode
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(aioclient_mock, status_json(controls={"operatingMode": operating_mode}))
+
+    await setup_entry(hass)
+
+    state = hass.states.get(CLIMATE)
+    assert state.state == HVACMode.HEAT
+    assert state.attributes["preset_mode"] is None

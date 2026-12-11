@@ -15,7 +15,10 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import FirenetConfigEntry
 from .entity import FirenetEntity
 
-CLIMATE = ClimateEntityDescription(key="climate", name=None)
+CLIMATE = ClimateEntityDescription(key="climate", name=None, translation_key="climate")
+
+# Firenet's operating modes, by `operatingMode` value.
+PRESETS = {0: "manual", 1: "automatic", 2: "comfort"}
 
 
 async def async_setup_entry(
@@ -30,8 +33,11 @@ class FirenetClimate(FirenetEntity, ClimateEntity):
     """Heat when the stove is on, Off when it's off."""
 
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
+    _attr_preset_modes = list(PRESETS.values())
     _attr_supported_features = (
-        ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF
+        ClimateEntityFeature.TURN_ON
+        | ClimateEntityFeature.TURN_OFF
+        | ClimateEntityFeature.PRESET_MODE
     )
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
 
@@ -42,6 +48,11 @@ class FirenetClimate(FirenetEntity, ClimateEntity):
     @property
     def hvac_mode(self) -> HVACMode:
         return HVACMode.HEAT if self.coordinator.data.on else HVACMode.OFF
+
+    @property
+    def preset_mode(self) -> str | None:
+        """Firenet's operating mode; None for one outside 0-2 (e.g. 3, bake)."""
+        return PRESETS.get(self.coordinator.data.operating_mode)
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         await self.async_write_controls(onOff=hvac_mode == HVACMode.HEAT)
