@@ -5,7 +5,8 @@ Outcome of the design grilling on 2026-12-11. Background facts about the Firenet
 ## Why and for whom
 
 - **Build our own integration** for RIKA's official Firenet cloud, rather than contributing to [antibill51's fork](https://github.com/antibill51/rika-firenet-custom-component). The goal is reliability and a cleaner design. The main improvement is logging in again whenever the session expires (on a `401`), where the existing integrations keep sending a dead cookie.
-- **Personal use, public repo.** It's installed in the owner's Home Assistant through HACS as a custom repository. HACS only installs from public GitHub repos. There's no commitment to support other people's stoves.
+- **Personal use, installed through HACS.** It's installed in the owner's Home Assistant through HACS as a custom repository. There's no commitment to support other people's stoves.
+  - The repo ([jelledc/ha-firenet](https://github.com/jelledc/ha-firenet)) is **private for now**. HACS only installs from public GitHub repos, so it must be made public (or the files copied by hand) before the first install in the real Home Assistant.
 - **Native Python integration**, not an MQTT bridge. A HACS install and a UI login (config flow with reauth) require it.
 - Local control through Open Firenet (ESP32) is out of scope. The owner has RIKA's official Firenet module, which only talks to the cloud.
 
