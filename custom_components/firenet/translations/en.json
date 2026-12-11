@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sign in to Firenet",
+        "description": "Use the email and password of your RIKA Firenet account.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        },
+        "data_description": {
+          "email": "The email address you sign in to Firenet with.",
+          "password": "Your Firenet password."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid credentials",
+      "cannot_connect": "Failed to connect",
+      "no_stoves": "No stove was found on this Firenet account."
+    },
+    "abort": {
+      "already_configured": "Account is already configured"
+    }
+  }
+}

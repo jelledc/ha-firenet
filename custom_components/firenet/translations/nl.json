@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Aanmelden bij Firenet",
+        "description": "Gebruik het e-mailadres en wachtwoord van je RIKA Firenet-account.",
+        "data": {
+          "email": "E-mail",
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "email": "Het e-mailadres waarmee je je aanmeldt bij Firenet.",
+          "password": "Je Firenet-wachtwoord."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Ongeldige inloggegevens",
+      "cannot_connect": "Kan geen verbinding maken",
+      "no_stoves": "Er is geen kachel gevonden op dit Firenet-account."
+    },
+    "abort": {
+      "already_configured": "Account is al geconfigureerd"
+    }
+  }
+}

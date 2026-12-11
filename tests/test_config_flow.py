@@ -1,11 +1,15 @@
 """Adding Firenet from Settings -> Devices & services."""
 
+import json
+from pathlib import Path
+
 import aiohttp
 import pytest
 from homeassistant import config_entries
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.firenet.const import DOMAIN
 
@@ -129,3 +133,48 @@ async def test_unreachable_or_unexpected_cloud_shows_cannot_connect(
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_account_without_a_stove_is_refused(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock, "summary_no_stove.html")
+    result = await _start_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EMAIL: EMAIL, CONF_PASSWORD: PASSWORD}
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "no_stoves"}
+
+
+async def test_same_account_twice_is_refused(hass: HomeAssistant, firenet) -> None:
+    MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=EMAIL.lower(),
+        data={CONF_EMAIL: EMAIL.lower(), CONF_PASSWORD: PASSWORD},
+    ).add_to_hass(hass)
+    result = await _start_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EMAIL: EMAIL.upper(), CONF_PASSWORD: PASSWORD}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+def test_every_config_flow_message_is_translated_in_english_and_dutch() -> None:
+    translations = Path(__file__).parent.parent / "custom_components/firenet/translations"
+    english = json.loads((translations / "en.json").read_text())["config"]
+    dutch = json.loads((translations / "nl.json").read_text())["config"]
+
+    for section, keys in {
+        "error": {"invalid_auth", "cannot_connect", "no_stoves"},
+        "abort": {"already_configured"},
+    }.items():
+        assert keys <= english[section].keys()
+        assert keys <= dutch[section].keys()
+    assert english["step"]["user"]["data"].keys() == dutch["step"]["user"]["data"].keys()

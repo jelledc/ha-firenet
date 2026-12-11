@@ -30,6 +30,8 @@ class FirenetConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
+            await self.async_set_unique_id(user_input[CONF_EMAIL].lower())
+            self._abort_if_unique_id_configured()
             client = FirenetClient(
                 async_create_clientsession(self.hass),
                 user_input[CONF_EMAIL],
@@ -43,8 +45,11 @@ class FirenetConfigFlow(ConfigFlow, domain=DOMAIN):
             except FirenetConnectionError:
                 errors["base"] = "cannot_connect"
             else:
-                await self.async_set_unique_id(user_input[CONF_EMAIL].lower())
-                return self.async_create_entry(title=stoves[0].name, data=user_input)
+                if stoves:
+                    return self.async_create_entry(
+                        title=stoves[0].name, data=user_input
+                    )
+                errors["base"] = "no_stoves"
 
         return self.async_show_form(
             step_id="user", data_schema=USER_SCHEMA, errors=errors
