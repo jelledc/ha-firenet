@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import json
 import re
 import time
 from collections.abc import Mapping
@@ -68,6 +69,8 @@ class FirenetClient:
             )
         except (aiohttp.ClientError, TimeoutError) as err:
             raise FirenetConnectionError(f"Login request failed: {err}") from err
+        # Only the redirect matters; the body is never read.
+        response.release()
 
         location = URL(response.headers.get("Location", "")).path
         if response.status == 302 and location == "/web/summary":
@@ -89,6 +92,7 @@ class FirenetClient:
         response = await self._send(method, url, **kwargs)
         if not _session_gone(response):
             return response
+        response.release()
         await self.login()
         response = await self._send(method, url, **kwargs)
         if _session_gone(response):
@@ -111,17 +115,21 @@ class FirenetClient:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise FirenetConnectionError(f"{url.path} request failed: {err}") from err
 
+    async def _fetch(self, method: str, url: URL, **kwargs: Any) -> tuple[int, str]:
+        """Send a request (see `_request`) and read the whole body as text."""
+        response = await self._request(method, url, **kwargs)
+        try:
+            return response.status, await response.text()
+        except (aiohttp.ClientError, TimeoutError, UnicodeDecodeError) as err:
+            raise FirenetConnectionError(f"{url.path} request failed: {err}") from err
+        finally:
+            response.release()
+
     async def list_stoves(self) -> list[Stove]:
         """List the account's stoves from the links on the summary page."""
-        response = await self._request("GET", self._base_url / "web" / "summary")
-        try:
-            if response.status != 200:
-                raise FirenetConnectionError(
-                    f"Unexpected summary response: {response.status}"
-                )
-            page = await response.text()
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise FirenetConnectionError(f"Summary request failed: {err}") from err
+        status, page = await self._fetch("GET", self._base_url / "web" / "summary")
+        if status != 200:
+            raise FirenetConnectionError(f"Unexpected summary response: {status}")
 
         stoves: dict[str, Stove] = {}
         for stove_id, name in _STOVE_LINK.findall(page):
@@ -130,20 +138,18 @@ class FirenetClient:
 
     async def get_status(self, stove_id: str) -> StoveStatus:
         """Read the stove's current state."""
-        response = await self._request(
+        status, text = await self._fetch(
             "GET",
             self._base_url / "api" / "client" / stove_id / "status",
             # Some clients saw a cache serve stale state without this.
             params={"nocache": str(int(time.time()))},
         )
+        if status != 200:
+            raise FirenetConnectionError(f"Unexpected status response: {status}")
         try:
-            if response.status != 200:
-                raise FirenetConnectionError(
-                    f"Unexpected status response: {response.status}"
-                )
-            body = await response.json(content_type=None)
-        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
-            raise FirenetConnectionError(f"Status request failed: {err}") from err
+            body = json.loads(text)
+        except ValueError as err:
+            raise FirenetConnectionError(f"Status response is not JSON: {err}") from err
         if not isinstance(body, dict):
             raise FirenetConnectionError("Status response is not a JSON object")
         return StoveStatus.from_json(body)
@@ -166,21 +172,17 @@ class FirenetClient:
     async def _write_controls(self, stove_id: str, changes: Mapping[str, Any]) -> None:
         current = await self.get_status(stove_id)
         controls = {**current.controls, **changes}
-        response = await self._request(
+        status, body = await self._fetch(
             "POST",
             self._base_url / "api" / "client" / stove_id / "controls",
             json=controls,
         )
-        try:
-            body = await response.text()
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise FirenetConnectionError(f"Controls request failed: {err}") from err
-        if response.status == 200 and "OK" in body:
+        if status == 200 and "OK" in body:
             return
         if "is outdated" in body:
             raise _RevisionOutdated(body.strip())
         raise FirenetConnectionError(
-            f"Firenet refused the controls: {response.status} {body[:100]!r}"
+            f"Firenet refused the controls: {status} {body[:100]!r}"
         )
 
 
