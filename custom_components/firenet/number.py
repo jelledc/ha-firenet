@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import FirenetConfigEntry
+from .api import ControlChanges
 from .entity import FirenetEntity
 
 # Writes go one at a time: each sends the whole controls object back.
@@ -44,5 +45,4 @@ class FirenetHeatingPower(FirenetEntity, NumberEntity):
         return self.coordinator.data.heating_power
 
     async def async_set_native_value(self, value: float) -> None:
-        # Firenet keeps heating power as a whole number.
-        await self.async_write_controls(heatingPower=int(value))
+        await self.coordinator.async_write(ControlChanges(heating_power=int(value)))

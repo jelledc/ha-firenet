@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 from typing import Any
 
 # Firenet sends "1024" for a temperature it has no sensor or setting for.
@@ -29,6 +29,26 @@ def parse_int(value: Any) -> int | None:
     try:
         return int(value)
     except TypeError, ValueError:
+        return None
+
+
+class OperatingMode(IntEnum):
+    """How the stove decides how hard to burn (Firenet's `operatingMode`)."""
+
+    MANUAL = 0
+    AUTOMATIC = 1
+    # The only mode in which the stove regulates to the target temperature.
+    COMFORT = 2
+    # Oven models only.
+    BAKE = 3
+
+
+def parse_operating_mode(value: Any) -> OperatingMode | None:
+    """The operating mode; None for one Firenet doesn't document."""
+    number = parse_int(value)
+    try:
+        return None if number is None else OperatingMode(number)
+    except ValueError:
         return None
 
 
@@ -66,8 +86,6 @@ _MAIN_STATES = {
 }
 
 
-# Operating mode 3 is bake mode (oven models).
-_BAKE_MODE = 3
 # Within this many °C of the bake target the oven is baking, not heating up.
 _BAKING_MARGIN = 10
 
@@ -98,7 +116,7 @@ def _running_state(
     bake_target = parse_temperature(controls.get("bakeTemperature"))
     oven = parse_temperature(sensors.get("inputBakeTemperature"))
     if (
-        parse_int(controls.get("operatingMode")) != _BAKE_MODE
+        parse_operating_mode(controls.get("operatingMode")) != OperatingMode.BAKE
         or bake_target is None
         or oven is None
     ):
@@ -121,7 +139,7 @@ class StoveStatus:
     name: str
     room_temperature: float | None
     on: bool
-    operating_mode: int | None
+    operating_mode: OperatingMode | None
     target_temperature: float | None
     state: StoveState | None
     pellet_consumption: int | None
@@ -140,7 +158,7 @@ class StoveStatus:
             name=str(body.get("name", "")),
             room_temperature=parse_temperature(sensors.get("inputRoomTemperature")),
             on=controls.get("onOff") is True,
-            operating_mode=parse_int(controls.get("operatingMode")),
+            operating_mode=parse_operating_mode(controls.get("operatingMode")),
             target_temperature=parse_temperature(controls.get("targetTemperature")),
             state=stove_state(controls, sensors),
             pellet_consumption=parse_int(sensors.get("parameterFeedRateTotal")),

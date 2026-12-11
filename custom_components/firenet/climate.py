@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import FirenetConfigEntry
+from .api import ControlChanges, OperatingMode
 from .entity import FirenetEntity
 
 # Writes go one at a time: each sends the whole controls object back.
@@ -22,11 +23,13 @@ PARALLEL_UPDATES = 1
 
 CLIMATE = ClimateEntityDescription(key="climate", name=None, translation_key="climate")
 
-# Firenet's operating modes, by `operatingMode` value.
-PRESETS = {0: "manual", 1: "automatic", 2: "comfort"}
+# Presets are Firenet's operating modes, bake mode aside.
+PRESETS = {
+    OperatingMode.MANUAL: "manual",
+    OperatingMode.AUTOMATIC: "automatic",
+    OperatingMode.COMFORT: "comfort",
+}
 OPERATING_MODES = {preset: mode for mode, preset in PRESETS.items()}
-# The only mode in which the stove regulates to `targetTemperature`.
-COMFORT = 2
 
 
 async def async_setup_entry(
@@ -55,7 +58,7 @@ class FirenetClimate(FirenetEntity, ClimateEntity):
             | ClimateEntityFeature.TURN_OFF
             | ClimateEntityFeature.PRESET_MODE
         )
-        if self.coordinator.data.operating_mode == COMFORT:
+        if self.coordinator.data.operating_mode == OperatingMode.COMFORT:
             features |= ClimateEntityFeature.TARGET_TEMPERATURE
         return features
 
@@ -73,19 +76,24 @@ class FirenetClimate(FirenetEntity, ClimateEntity):
 
     @property
     def preset_mode(self) -> str | None:
-        """Firenet's operating mode; None for one outside 0-2 (e.g. 3, bake)."""
-        return PRESETS.get(self.coordinator.data.operating_mode)
+        """Firenet's operating mode; None for bake mode or an unknown one."""
+        mode = self.coordinator.data.operating_mode
+        return None if mode is None else PRESETS.get(mode)
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        await self.async_write_controls(onOff=hvac_mode == HVACMode.HEAT)
+        await self.coordinator.async_write(
+            ControlChanges(on=hvac_mode == HVACMode.HEAT)
+        )
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
-        # Firenet takes the setpoint as a string, in half degrees.
-        half_degrees = round(kwargs[ATTR_TEMPERATURE] * 2) / 2
-        await self.async_write_controls(targetTemperature=f"{half_degrees:g}")
+        await self.coordinator.async_write(
+            ControlChanges(target_temperature=kwargs[ATTR_TEMPERATURE])
+        )
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
-        await self.async_write_controls(operatingMode=OPERATING_MODES[preset_mode])
+        await self.coordinator.async_write(
+            ControlChanges(operating_mode=OPERATING_MODES[preset_mode])
+        )
 
     async def async_turn_on(self) -> None:
         await self.async_set_hvac_mode(HVACMode.HEAT)

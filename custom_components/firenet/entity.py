@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -29,10 +27,3 @@ class FirenetEntity(CoordinatorEntity[FirenetCoordinator]):
             manufacturer=MANUFACTURER,
             name=stove.name,
         )
-
-    async def async_write_controls(self, **changes: Any) -> None:
-        """Send `changes` (Firenet control names) to the stove.
-
-        Raises HomeAssistantError if Firenet doesn't accept them.
-        """
-        await self.coordinator.async_write(changes)

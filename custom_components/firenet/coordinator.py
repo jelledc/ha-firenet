@@ -4,14 +4,20 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import FirenetAuthError, FirenetClient, FirenetError, Stove, StoveStatus
+from .api import (
+    ControlChanges,
+    FirenetAuthError,
+    FirenetClient,
+    FirenetError,
+    Stove,
+    StoveStatus,
+)
 from .const import DOMAIN, SCAN_INTERVAL
 
 if TYPE_CHECKING:
@@ -52,7 +58,7 @@ class FirenetCoordinator(DataUpdateCoordinator[StoveStatus]):
         except FirenetError as err:
             raise UpdateFailed(f"Could not read the stove's status: {err}") from err
 
-    async def async_write(self, changes: Mapping[str, Any]) -> None:
+    async def async_write(self, changes: ControlChanges) -> None:
         """Change the given controls, then show the stove's new state right away.
 
         Raises HomeAssistantError if Firenet doesn't accept the change.

@@ -6,13 +6,13 @@ import html
 import json
 import re
 import time
-from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
 from yarl import URL
 
+from .controls import ControlChanges
 from .errors import FirenetAuthError, FirenetConnectionError
 from .status import StoveStatus
 
@@ -154,7 +154,7 @@ class FirenetClient:
             raise FirenetConnectionError("Status response is not a JSON object")
         return StoveStatus.from_json(body)
 
-    async def set_controls(self, stove_id: str, changes: Mapping[str, Any]) -> None:
+    async def set_controls(self, stove_id: str, changes: ControlChanges) -> None:
         """Change only the given controls; every other control keeps its value.
 
         Firenet replaces the whole controls object and locks it by `revision`,
@@ -169,9 +169,9 @@ class FirenetClient:
             except _RevisionOutdated as err:
                 raise FirenetConnectionError(str(err)) from err
 
-    async def _write_controls(self, stove_id: str, changes: Mapping[str, Any]) -> None:
+    async def _write_controls(self, stove_id: str, changes: ControlChanges) -> None:
         current = await self.get_status(stove_id)
-        controls = {**current.controls, **changes}
+        controls = {**current.controls, **changes.to_wire()}
         status, body = await self._fetch(
             "POST",
             self._base_url / "api" / "client" / stove_id / "controls",
