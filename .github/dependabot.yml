@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Brings new pytest-homeassistant-custom-component releases, which move the
+  # Home Assistant version the tests run against.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

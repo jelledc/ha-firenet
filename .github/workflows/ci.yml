@@ -19,7 +19,8 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # The repo is private for now and has no brand assets or topics yet.
+          # Kept out of public listings on purpose: no topics, and no brand
+          # assets in home-assistant/brands.
           ignore: brands topics
 
   tests:
