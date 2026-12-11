@@ -5,10 +5,11 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
-from .api import FirenetClient
+from .api import FirenetAuthError, FirenetClient, FirenetConnectionError
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import FirenetCoordinator
 
@@ -26,8 +27,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: FirenetConfigEntry) -> b
         entry.data[CONF_EMAIL],
         entry.data[CONF_PASSWORD],
     )
-    await client.login()
-    stoves = await client.list_stoves()
+    try:
+        await client.login()
+        stoves = await client.list_stoves()
+    except FirenetAuthError as err:
+        raise ConfigEntryAuthFailed(str(err)) from err
+    except FirenetConnectionError as err:
+        raise ConfigEntryNotReady(str(err)) from err
 
     device_registry = dr.async_get(hass)
     for stove in stoves:

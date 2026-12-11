@@ -10,7 +10,10 @@ import pytest
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMocker,
+    AiohttpClientMockResponse,
+)
 
 from custom_components.firenet.const import DOMAIN
 
@@ -114,3 +117,36 @@ async def setup_entry(hass: HomeAssistant) -> MockConfigEntry:
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+def status_session_expired(
+    aioclient_mock: AiohttpClientMocker,
+    body: dict[str, Any] | None = None,
+    *,
+    recovers: bool = True,
+) -> None:
+    """Firenet ended the session: /status answers 401 until a login happens.
+
+    With recovers=False it keeps answering 401 even after logging in again.
+    """
+    logins_seen = len(_logins(aioclient_mock))
+
+    async def respond(method, url, data):
+        if recovers and len(_logins(aioclient_mock)) > logins_seen:
+            return AiohttpClientMockResponse(
+                method, url, json=body if body is not None else status_json()
+            )
+        return AiohttpClientMockResponse(
+            method, url, status=401, text="Authorisation required!"
+        )
+
+    aioclient_mock.get(STATUS_URL, side_effect=respond)
+
+
+def _logins(aioclient_mock: AiohttpClientMocker) -> list:
+    return [call for call in aioclient_mock.mock_calls if str(call[1]) == LOGIN_URL]
+
+
+def login_calls(aioclient_mock: AiohttpClientMocker) -> int:
+    """How many times the integration posted the login form."""
+    return len(_logins(aioclient_mock))

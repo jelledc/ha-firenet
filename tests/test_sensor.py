@@ -98,14 +98,13 @@ async def test_room_temperature_updates_every_30_seconds(
 
     aioclient_mock.clear_requests()
     status(aioclient_mock, status_json(sensors={"inputRoomTemperature": "20.4"}))
-    # The coordinator schedules from int(loop.time()) plus sub-second jitter,
-    # so the poll can come up to a second early: check well before 30 s.
+    # Home Assistant schedules the poll 29-31 s out (whole second + jitter).
     freezer.tick(timedelta(seconds=28))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert hass.states.get(ROOM_TEMPERATURE).state == "18.1"
 
-    freezer.tick(timedelta(seconds=2))
+    freezer.tick(timedelta(seconds=3))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert hass.states.get(ROOM_TEMPERATURE).state == "20.4"

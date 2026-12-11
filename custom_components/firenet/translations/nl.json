@@ -12,6 +12,16 @@
           "email": "Het e-mailadres waarmee je je aanmeldt bij Firenet.",
           "password": "Je Firenet-wachtwoord."
         }
+      },
+      "reauth_confirm": {
+        "title": "Voer je Firenet-wachtwoord opnieuw in",
+        "description": "Firenet aanvaardt het opgeslagen wachtwoord voor {email} niet meer. Voer je huidige Firenet-wachtwoord in.",
+        "data": {
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "password": "Je huidige Firenet-wachtwoord."
+        }
       }
     },
     "error": {
@@ -20,7 +30,8 @@
       "no_stoves": "Er is geen kachel gevonden op dit Firenet-account."
     },
     "abort": {
-      "already_configured": "Account is al geconfigureerd"
+      "already_configured": "Account is al geconfigureerd",
+      "reauth_successful": "Herauthenticatie geslaagd"
     }
   },
   "entity": {
