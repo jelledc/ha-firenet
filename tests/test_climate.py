@@ -7,7 +7,9 @@ import aiohttp
 import pytest
 from homeassistant.components.climate import (
     ATTR_HVAC_MODE,
+    ATTR_PRESET_MODE,
     SERVICE_SET_HVAC_MODE,
+    SERVICE_SET_PRESET_MODE,
     HVACMode,
 )
 from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN
@@ -304,3 +306,30 @@ async def test_an_operating_mode_outside_firenets_three_shows_no_preset(
     state = hass.states.get(CLIMATE)
     assert state.state == HVACMode.HEAT
     assert state.attributes["preset_mode"] is None
+
+
+@pytest.mark.parametrize(
+    ("preset", "operating_mode"), [("manual", 0), ("automatic", 1), ("comfort", 2)]
+)
+async def test_picking_a_preset_sets_the_operating_mode(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, preset, operating_mode
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(aioclient_mock, status_json(controls={"operatingMode": 3}))
+    await setup_entry(hass)
+    fresh = status_json(controls={"revision": FRESH_REVISION, "operatingMode": 3})
+    aioclient_mock.clear_requests()
+    status(aioclient_mock, fresh)
+    controls_accepted(aioclient_mock)
+
+    await hass.services.async_call(
+        CLIMATE_DOMAIN,
+        SERVICE_SET_PRESET_MODE,
+        {ATTR_ENTITY_ID: CLIMATE, ATTR_PRESET_MODE: preset},
+        blocking=True,
+    )
+
+    assert posted_controls(aioclient_mock) == [
+        {**fresh["controls"], "operatingMode": operating_mode}
+    ]

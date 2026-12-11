@@ -19,6 +19,7 @@ CLIMATE = ClimateEntityDescription(key="climate", name=None, translation_key="cl
 
 # Firenet's operating modes, by `operatingMode` value.
 PRESETS = {0: "manual", 1: "automatic", 2: "comfort"}
+OPERATING_MODES = {preset: mode for mode, preset in PRESETS.items()}
 
 
 async def async_setup_entry(
@@ -56,6 +57,9 @@ class FirenetClimate(FirenetEntity, ClimateEntity):
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         await self.async_write_controls(onOff=hvac_mode == HVACMode.HEAT)
+
+    async def async_set_preset_mode(self, preset_mode: str) -> None:
+        await self.async_write_controls(operatingMode=OPERATING_MODES[preset_mode])
 
     async def async_turn_on(self) -> None:
         await self.async_set_hvac_mode(HVACMode.HEAT)
