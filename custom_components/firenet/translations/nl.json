@@ -1,0 +1,101 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Aanmelden bij Firenet",
+        "description": "Gebruik het e-mailadres en wachtwoord van je RIKA Firenet-account.",
+        "data": {
+          "email": "E-mail",
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "email": "Het e-mailadres waarmee je je aanmeldt bij Firenet.",
+          "password": "Je Firenet-wachtwoord."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Voer je Firenet-wachtwoord opnieuw in",
+        "description": "Firenet aanvaardt het opgeslagen wachtwoord voor {email} niet meer. Voer je huidige Firenet-wachtwoord in.",
+        "data": {
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "password": "Je huidige Firenet-wachtwoord."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Ongeldige inloggegevens",
+      "cannot_connect": "Kan geen verbinding maken",
+      "no_stoves": "Er is geen kachel gevonden op dit Firenet-account."
+    },
+    "abort": {
+      "already_configured": "Account is al geconfigureerd",
+      "reauth_successful": "Herauthenticatie geslaagd"
+    }
+  },
+  "entity": {
+    "climate": {
+      "climate": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "manual": "Handmatig",
+              "automatic": "Automatisch",
+              "comfort": "Comfort"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "heating_power": {
+        "name": "Verwarmingsvermogen"
+      }
+    },
+    "sensor": {
+      "room_temperature": {
+        "name": "Kamertemperatuur"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "frost_protection": "Vorstbeveiliging",
+          "off": "Kachel uit",
+          "standby": "Stand-by",
+          "external_request": "Externe aanvraag",
+          "ignition": "Ontsteking aan",
+          "starting_up": "Opstarten",
+          "running": "In bedrijf",
+          "heating_up": "Opwarmen",
+          "baking": "Bakken",
+          "clean": "Reinigen",
+          "big_clean": "Grote reiniging",
+          "burn_off": "Uitbranden",
+          "split_log_check": "Houtblokcontrole",
+          "split_log_mode": "Houtblokmodus"
+        }
+      },
+      "pellet_consumption": {
+        "name": "Pelletverbruik"
+      },
+      "runtime": {
+        "name": "Branduren"
+      },
+      "error_code": {
+        "name": "Foutcode"
+      }
+    }
+  },
+  "exceptions": {
+    "write_failed": {
+      "message": "Kon de kachel niet aanpassen: {error}"
+    },
+    "target_temperature_needs_comfort": {
+      "message": "De doeltemperatuur kan alleen in de Comfort-preset worden ingesteld."
+    },
+    "no_stoves": {
+      "message": "Er is geen kachel gevonden op dit Firenet-account."
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sign in to Firenet",
+        "description": "Use the email and password of your RIKA Firenet account.",
+        "data": {
+          "email": "[%key:common::config_flow::data::email%]",
+          "password": "[%key:common::config_flow::data::password%]"
+        },
+        "data_description": {
+          "email": "The email address you sign in to Firenet with.",
+          "password": "Your Firenet password."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-enter your Firenet password",
+        "description": "Firenet no longer accepts the password stored for {email}. Enter your current Firenet password.",
+        "data": {
+          "password": "[%key:common::config_flow::data::password%]"
+        },
+        "data_description": {
+          "password": "Your current Firenet password."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid credentials",
+      "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
+      "no_stoves": "No stove was found on this Firenet account."
+    },
+    "abort": {
+      "already_configured": "[%key:common::config_flow::abort::already_configured_account%]",
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]"
+    }
+  },
+  "entity": {
+    "climate": {
+      "climate": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "manual": "Manual",
+              "automatic": "Automatic",
+              "comfort": "Comfort"
+            }
+          }
+        }
+      }
+    },
+    "number": {
+      "heating_power": {
+        "name": "Heating power"
+      }
+    },
+    "sensor": {
+      "room_temperature": {
+        "name": "Room temperature"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "frost_protection": "Frost protection",
+          "off": "Stove off",
+          "standby": "Standby",
+          "external_request": "External request",
+          "ignition": "Ignition on",
+          "starting_up": "Starting up",
+          "running": "Running",
+          "heating_up": "Heating up",
+          "baking": "Baking",
+          "clean": "Clean",
+          "big_clean": "Big clean",
+          "burn_off": "Burn off",
+          "split_log_check": "Split log check",
+          "split_log_mode": "Split log mode"
+        }
+      },
+      "pellet_consumption": {
+        "name": "Pellet consumption"
+      },
+      "runtime": {
+        "name": "Runtime"
+      },
+      "error_code": {
+        "name": "Error code"
+      }
+    }
+  },
+  "exceptions": {
+    "write_failed": {
+      "message": "Couldn't change the stove: {error}"
+    },
+    "target_temperature_needs_comfort": {
+      "message": "The target temperature can only be set in the Comfort preset."
+    },
+    "no_stoves": {
+      "message": "No stove was found on this Firenet account."
+    }
+  }
+}

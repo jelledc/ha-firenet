@@ -131,7 +131,7 @@ Types are as observed in the live JSON. Ranges are what clients enforce; RIKA pu
 | `onOff` | bool | Stove switched on | | [A info][a-info] |
 | `operatingMode` | int | 0 manual, 1 automatic, 2 comfort; 3 = bake mode (in RIKA's web JS, per RS's port) | 0–2 (3 rare) | [RS `model.rs#L33-L46`][rs-model-mode], [RS `lib.rs#L347-L352`][rs-lib-status] |
 | `heatingPower` | int | Power for manual/auto, % | 30–100 step 5 in A; OpenAPI says 0–100 | [A `number.py#L15`][a-number], [RS openapi `#L303-L306`][rs-oapi-schema] |
-| `targetTemperature` | **string** °C | Room setpoint (comfort mode) | 14–28 | [A `climate.py#L26-L27`][a-climate-minmax], [RS `lib.rs#L197-L222`][rs-lib-comfort] |
+| `targetTemperature` | **string** °C | Room setpoint (comfort mode) | 14–28, whole degrees only (seen on the owner's stove, 2026-12-11) | [A `climate.py#L26-L27`][a-climate-minmax], [RS `lib.rs#L197-L222`][rs-lib-comfort] |
 | `setBackTemperature` | **string** °C | Setback ("idle") temperature outside schedule | RS 12–20, A 10–25 step 0.5 | [RS `lib.rs#L205-L208`][rs-lib-comfort], [A `number.py#L20`][a-number] |
 | `bakeTemperature` | **string** °C | Oven setpoint (bake-capable models) | `"1024"` = not supported/unset | [A issue #33][a33], [RS `lib.rs#L349-L351`][rs-lib-status] |
 | `ecoMode` | bool | Log-wood eco mode (combi stoves) | | [A `core.py#L1097-L1098`][a-eco] |
@@ -398,6 +398,16 @@ unique_id = f"{stove_id}_{key}".lower() if key else str(stove_id).lower()
 Examples: `sensor` → `27252457_stove consumption`, `switch` → `27252457_on off`, `number` → `27252457_heating power`, `climate` → `27252457`.
 
 To inherit history, a user would remove A's config entry *without* deleting its entities (or edit the registry), then add the new integration under the **same domain `rika_firenet`**. Entity registry entries are keyed by `(platform, domain, unique_id)` ([Entity registry](https://developers.home-assistant.io/docs/entity_registry_index#unique-id)). Using the same domain is what makes this possible, which the planned domain already does. Device identifiers in A are `{(DOMAIN, stove_id)}` ([A `entity.py#L45-L59`][a-entity]). Reusing those keeps the device too [inferred]. The orphan clean-up A runs on setup ([A `__init__.py#L152-L180`][a-init-orphan]) does not exist in a new integration, so nothing would delete those entries.
+
+## Settled by the owner's stove
+
+Four `/status` captures from the owner's **DOMO II** on 2026-12-11, checked against what the Firenet app showed at the time. They're kept, scrubbed, as `tests/fixtures/status_domo_ii_<operating mode>_<on|off>.json`.
+
+- **Stove status mapping** matches RIKA's algorithm for the states seen. Main/sub `1/3` is "standby", seen both in Comfort with the room at target and in Automatic outside the heating times. `1/0` is "off". Running, ignition and burn-off states are not captured yet.
+- **Switching off keeps the operating mode**: `onOff=false` with `operatingMode` still 0 or 1.
+- **`targetTemperature` takes whole degrees only**, seen when setting it. Every captured temperature control is a whole-degree string (`"22"`, `"17"`, `"10"`). `temperatureOffset` came as the string `"-0.5"` here.
+- **`1024`** also appears as `inputBakeTemperature` on a stove without bake mode (`stoveFeatures.bakeMode=false`).
+- **Mode labels**: the owner keeps our own Dutch labels over the app's (see `docs/decisions.md`).
 
 ## Open questions
 

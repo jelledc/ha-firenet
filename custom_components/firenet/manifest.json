@@ -1,0 +1,12 @@
+{
+  "domain": "firenet",
+  "name": "Firenet",
+  "codeowners": ["@jelledc"],
+  "config_flow": true,
+  "documentation": "https://github.com/jelledc/ha-firenet",
+  "integration_type": "device",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/jelledc/ha-firenet/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
