@@ -5,7 +5,9 @@ from __future__ import annotations
 import html
 import re
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 import aiohttp
 from yarl import URL
@@ -110,3 +112,26 @@ class FirenetClient:
         if not isinstance(body, dict):
             raise FirenetConnectionError("Status response is not a JSON object")
         return StoveStatus.from_json(body)
+
+    async def set_controls(self, stove_id: str, changes: Mapping[str, Any]) -> None:
+        """Change only the given controls; every other control keeps its value.
+
+        Firenet replaces the whole controls object and locks it by `revision`,
+        so the controls are re-read right before the write.
+        """
+        current = await self.get_status(stove_id)
+        controls = {**current.controls, **changes}
+        try:
+            response = await self._session.post(
+                self._base_url / "api" / "client" / stove_id / "controls",
+                json=controls,
+                allow_redirects=False,
+                timeout=REQUEST_TIMEOUT,
+            )
+            body = await response.text()
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise FirenetConnectionError(f"Controls request failed: {err}") from err
+        if response.status != 200 or "OK" not in body:
+            raise FirenetConnectionError(
+                f"Firenet refused the controls: {response.status} {body[:100]!r}"
+            )

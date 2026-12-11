@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from typing import TYPE_CHECKING
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -38,9 +40,17 @@ class FirenetCoordinator(DataUpdateCoordinator[StoveStatus]):
         )
         self.client = client
         self.stove = stove
+        # One write at a time: the revision lock has one-second resolution.
+        self._write_lock = asyncio.Lock()
 
     async def _async_update_data(self) -> StoveStatus:
         try:
             return await self.client.get_status(self.stove.id)
         except FirenetError as err:
             raise UpdateFailed(f"Could not read the stove's status: {err}") from err
+
+    async def async_write(self, changes: Mapping[str, Any]) -> None:
+        """Change the given controls, then show the stove's new state right away."""
+        async with self._write_lock:
+            await self.client.set_controls(self.stove.id, changes)
+            await self.async_refresh()

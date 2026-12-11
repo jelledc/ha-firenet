@@ -33,16 +33,19 @@ class StoveStatus:
     stove_id: str
     name: str
     room_temperature: float | None
+    on: bool
     controls: Mapping[str, Any]
     sensors: Mapping[str, Any]
 
     @classmethod
     def from_json(cls, body: Mapping[str, Any]) -> StoveStatus:
+        controls = body.get("controls") or {}
         sensors = body.get("sensors") or {}
         return cls(
             stove_id=str(body.get("stoveID", "")),
             name=str(body.get("name", "")),
             room_temperature=parse_temperature(sensors.get("inputRoomTemperature")),
-            controls=dict(body.get("controls") or {}),
+            on=controls.get("onOff") is True,
+            controls=dict(controls),
             sensors=dict(sensors),
         )

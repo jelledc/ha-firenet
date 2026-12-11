@@ -1,0 +1,53 @@
+"""The stove's thermostat."""
+
+from __future__ import annotations
+
+from homeassistant.components.climate import (
+    ClimateEntity,
+    ClimateEntityDescription,
+    ClimateEntityFeature,
+    HVACMode,
+)
+from homeassistant.const import UnitOfTemperature
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from . import FirenetConfigEntry
+from .entity import FirenetEntity
+
+CLIMATE = ClimateEntityDescription(key="climate", name=None)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: FirenetConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+) -> None:
+    async_add_entities([FirenetClimate(entry.runtime_data, CLIMATE)])
+
+
+class FirenetClimate(FirenetEntity, ClimateEntity):
+    """Heat when the stove is on, Off when it's off."""
+
+    _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
+    _attr_supported_features = (
+        ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF
+    )
+    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+
+    @property
+    def current_temperature(self) -> float | None:
+        return self.coordinator.data.room_temperature
+
+    @property
+    def hvac_mode(self) -> HVACMode:
+        return HVACMode.HEAT if self.coordinator.data.on else HVACMode.OFF
+
+    async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
+        await self.async_write_controls(onOff=hvac_mode == HVACMode.HEAT)
+
+    async def async_turn_on(self) -> None:
+        await self.async_set_hvac_mode(HVACMode.HEAT)
+
+    async def async_turn_off(self) -> None:
+        await self.async_set_hvac_mode(HVACMode.OFF)
