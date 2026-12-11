@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import aiohttp
+import pytest
 from homeassistant.components.climate import (
     ATTR_HVAC_MODE,
     SERVICE_SET_HVAC_MODE,
@@ -10,6 +12,7 @@ from homeassistant.components.climate import (
 from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
@@ -24,6 +27,7 @@ from .conftest import (
     setup_entry,
     status,
     status_json,
+    status_unreachable,
     summary,
 )
 
@@ -154,3 +158,42 @@ async def test_outdated_revision_is_retried_once_on_fresh_controls(
         {**first["controls"], "onOff": False},
         {**second["controls"], "onOff": False},
     ]
+
+
+@pytest.mark.parametrize(
+    ("refusal", "attempts"),
+    [
+        ({"status": 404, "text": "Revision 1700195687 is outdated!"}, 2),
+        ({"status": 404, "text": "Stove 12345678 is not registered for user x"}, 1),
+        ({"status": 200, "text": "Something else"}, 1),
+        ({"exc": aiohttp.ClientConnectionError()}, 1),
+    ],
+)
+async def test_a_write_that_fails_raises_an_error_and_keeps_the_state(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, firenet, refusal, attempts
+) -> None:
+    await setup_entry(hass)
+    aioclient_mock.clear_requests()
+    status(aioclient_mock)
+    aioclient_mock.post(CONTROLS_URL, **refusal)
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await set_hvac_mode(hass, HVACMode.OFF)
+
+    assert raised.value.translation_key == "write_failed"
+    assert len(posted_controls(aioclient_mock)) == attempts
+    assert hass.states.get(CLIMATE).state == HVACMode.HEAT
+
+
+async def test_a_write_fails_when_the_fresh_status_cannot_be_read(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, firenet
+) -> None:
+    await setup_entry(hass)
+    aioclient_mock.clear_requests()
+    status_unreachable(aioclient_mock)
+    controls_accepted(aioclient_mock)
+
+    with pytest.raises(HomeAssistantError):
+        await set_hvac_mode(hass, HVACMode.OFF)
+
+    assert posted_controls(aioclient_mock) == []

@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import FirenetClient, FirenetError, Stove, StoveStatus
@@ -50,7 +51,17 @@ class FirenetCoordinator(DataUpdateCoordinator[StoveStatus]):
             raise UpdateFailed(f"Could not read the stove's status: {err}") from err
 
     async def async_write(self, changes: Mapping[str, Any]) -> None:
-        """Change the given controls, then show the stove's new state right away."""
+        """Change the given controls, then show the stove's new state right away.
+
+        Raises HomeAssistantError if Firenet doesn't accept the change.
+        """
         async with self._write_lock:
-            await self.client.set_controls(self.stove.id, changes)
+            try:
+                await self.client.set_controls(self.stove.id, changes)
+            except FirenetError as err:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="write_failed",
+                    translation_placeholders={"error": str(err)},
+                ) from err
             await self.async_refresh()

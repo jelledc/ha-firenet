@@ -29,5 +29,10 @@
         "name": "Kamertemperatuur"
       }
     }
+  },
+  "exceptions": {
+    "write_failed": {
+      "message": "Kon de kachel niet aanpassen: {error}"
+    }
   }
 }

@@ -29,5 +29,10 @@
         "name": "Room temperature"
       }
     }
+  },
+  "exceptions": {
+    "write_failed": {
+      "message": "Couldn't change the stove: {error}"
+    }
   }
 }
