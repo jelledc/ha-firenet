@@ -43,6 +43,12 @@
           "split_log_check": "Houtblokcontrole",
           "split_log_mode": "Houtblokmodus"
         }
+      },
+      "pellet_consumption": {
+        "name": "Pelletverbruik"
+      },
+      "runtime": {
+        "name": "Branduren"
       }
     }
   }

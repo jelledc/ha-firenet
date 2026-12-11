@@ -22,6 +22,16 @@ def parse_temperature(value: Any) -> float | None:
     return None if number == NO_VALUE else number
 
 
+def parse_int(value: Any) -> int | None:
+    """A whole number that may arrive as a number or a string; None for junk."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return int(value)
+    except TypeError, ValueError:
+        return None
+
+
 class StoveState(StrEnum):
     """What the stove is doing, as RIKA's own web page names it."""
 
@@ -81,6 +91,8 @@ class StoveStatus:
     name: str
     room_temperature: float | None
     state: StoveState | None
+    pellet_consumption: int | None
+    runtime: int | None
     controls: Mapping[str, Any]
     sensors: Mapping[str, Any]
 
@@ -92,6 +104,8 @@ class StoveStatus:
             name=str(body.get("name", "")),
             room_temperature=parse_temperature(sensors.get("inputRoomTemperature")),
             state=stove_state(sensors),
+            pellet_consumption=parse_int(sensors.get("parameterFeedRateTotal")),
+            runtime=parse_int(sensors.get("parameterRuntimePellets")),
             controls=dict(body.get("controls") or {}),
             sensors=dict(sensors),
         )

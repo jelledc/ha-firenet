@@ -1,12 +1,15 @@
 """The stove's status, pellet consumption, runtime and error code sensors."""
 
 import pytest
+from homeassistant.const import UnitOfMass, UnitOfTime
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from .conftest import login_accepted, setup_entry, status, status_json, summary
 
 STOVE_STATUS = "sensor.living_room_stove_status"
+PELLET_CONSUMPTION = "sensor.living_room_stove_pellet_consumption"
+RUNTIME = "sensor.living_room_stove_runtime"
 
 
 def _firenet_with_status(aioclient_mock: AiohttpClientMocker, body: dict) -> None:
@@ -63,3 +66,31 @@ async def test_status_follows_rikas_algorithm(
     await setup_entry(hass)
 
     assert hass.states.get(STOVE_STATUS).state == shown
+
+
+async def test_pellet_consumption_is_the_lifetime_total(
+    hass: HomeAssistant, firenet
+) -> None:
+    await setup_entry(hass)
+
+    # The recording has parameterFeedRateTotal 4500.
+    state = hass.states.get(PELLET_CONSUMPTION)
+    assert state is not None
+    assert state.state == "4500"
+    assert state.attributes["unit_of_measurement"] == UnitOfMass.KILOGRAMS
+    assert state.attributes["device_class"] == "weight"
+    assert state.attributes["state_class"] == "total_increasing"
+
+
+async def test_runtime_is_the_pellet_runtime_counter(
+    hass: HomeAssistant, firenet
+) -> None:
+    await setup_entry(hass)
+
+    # The recording has parameterRuntimePellets 5024.
+    state = hass.states.get(RUNTIME)
+    assert state is not None
+    assert state.state == "5024"
+    assert state.attributes["unit_of_measurement"] == UnitOfTime.HOURS
+    assert state.attributes["device_class"] == "duration"
+    assert state.attributes["state_class"] == "total_increasing"
