@@ -1,6 +1,6 @@
 """The owner's own stove (a DOMO II), from captures of its /status response.
 
-Captured 2026-12-11; files are named status_domo_ii_<operating mode>_<on|off>.
+Captured 2026-12-11; files are named status_domo_ii_<operating mode>_<stove state>.
 Scrubbed: name and stoveID replaced with STOVE_NAME / STOVE_ID.
 """
 
@@ -18,14 +18,14 @@ from .conftest import login_accepted, setup_entry, status, status_json, summary
         # Main/sub state 1/3: on, but waiting (room warm enough, or outside
         # the heating times).
         (
-            "status_domo_ii_comfort_on.json",
+            "status_domo_ii_comfort_standby.json",
             HVACMode.HEAT,
             "comfort",
             "standby",
             "22.0",
         ),
         (
-            "status_domo_ii_automatic_on.json",
+            "status_domo_ii_automatic_standby.json",
             HVACMode.HEAT,
             "automatic",
             "standby",
@@ -34,6 +34,23 @@ from .conftest import login_accepted, setup_entry, status, status_json, summary
         # Main/sub state 1/0: switched off; the mode is kept.
         ("status_domo_ii_automatic_off.json", HVACMode.OFF, "automatic", "off", "21.8"),
         ("status_domo_ii_manual_off.json", HVACMode.OFF, "manual", "off", "21.9"),
+        # Main/sub state 4/3: burning.
+        (
+            "status_domo_ii_comfort_running.json",
+            HVACMode.HEAT,
+            "comfort",
+            "running",
+            "21.4",
+        ),
+        # Main/sub state 5/1: the periodic clean while burning.
+        (
+            "status_domo_ii_automatic_clean.json",
+            HVACMode.HEAT,
+            "automatic",
+            "clean",
+            "21.5",
+        ),
+        ("status_domo_ii_manual_clean.json", HVACMode.HEAT, "manual", "clean", "21.5"),
     ],
 )
 async def test_the_owners_stove(
@@ -69,7 +86,7 @@ async def test_the_target_temperature_shows_in_comfort(
 ) -> None:
     login_accepted(aioclient_mock)
     summary(aioclient_mock)
-    status(aioclient_mock, status_json(fixture="status_domo_ii_comfort_on.json"))
+    status(aioclient_mock, status_json(fixture="status_domo_ii_comfort_standby.json"))
 
     await setup_entry(hass)
 

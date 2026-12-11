@@ -401,9 +401,9 @@ To inherit history, a user would remove A's config entry *without* deleting its 
 
 ## Settled by the owner's stove
 
-Four `/status` captures from the owner's **DOMO II** on 2026-12-11, checked against what the Firenet app showed at the time. They're kept, scrubbed, as `tests/fixtures/status_domo_ii_<operating mode>_<on|off>.json`.
+Seven `/status` captures from the owner's **DOMO II** on 2026-12-11, checked against what the Firenet app showed at the time. They're kept, scrubbed, as `tests/fixtures/status_domo_ii_<operating mode>_<stove state>.json`.
 
-- **Stove status mapping** matches RIKA's algorithm for the states seen. Main/sub `1/3` is "standby", seen both in Comfort with the room at target and in Automatic outside the heating times. `1/0` is "off". Running, ignition and burn-off states are not captured yet.
+- **Stove status mapping** matches RIKA's algorithm for the states seen. Main/sub `1/3` is "standby", seen both in Comfort with the room at target and in Automatic outside the heating times. `1/0` is "off". `4/3` is "running" (Comfort, flame 422 °C). `5/1` is "clean", seen in Manual and Automatic while burning (flame 422 °C). Ignition, starting-up and burn-off states are not captured yet.
 - **Switching off keeps the operating mode**: `onOff=false` with `operatingMode` still 0 or 1.
 - **`targetTemperature` takes whole degrees only**, seen when setting it. Every captured temperature control is a whole-degree string (`"22"`, `"17"`, `"10"`). `temperatureOffset` came as the string `"-0.5"` here.
 - **`1024`** also appears as `inputBakeTemperature` on a stove without bake mode (`stoveFeatures.bakeMode=false`).
