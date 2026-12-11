@@ -6,6 +6,7 @@ import html
 import re
 import time
 from dataclasses import dataclass
+from typing import Any
 
 import aiohttp
 from yarl import URL
@@ -15,6 +16,9 @@ from .status import StoveStatus
 
 BASE_URL = "https://www.rika-firenet.com"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
+
+# Where Firenet's HTML pages send a visitor whose session is gone.
+_LOGIN_PAGES = frozenset({"/web/", "/web/login"})
 
 # A stove link on /web/summary: <a href="/web/stove/{id}" ...>{name}</a>.
 # The neighbouring /web/edit/{id} link is deliberately not matched.
@@ -69,14 +73,43 @@ class FirenetClient:
             f"Unexpected login response: {response.status} to {location!r}"
         )
 
-    async def list_stoves(self) -> list[Stove]:
-        """List the account's stoves from the links on the summary page."""
+    async def _request(
+        self, method: str, url: URL, **kwargs: Any
+    ) -> aiohttp.ClientResponse:
+        """Send a request; if Firenet ended the session, log in again once and repeat.
+
+        Whether the session is gone is only ever decided from Firenet's answer
+        (a 401, or a redirect to the login page), never from the cookie.
+        """
+        response = await self._send(method, url, **kwargs)
+        if not _session_gone(response):
+            return response
+        await self.login()
+        response = await self._send(method, url, **kwargs)
+        if _session_gone(response):
+            raise FirenetConnectionError(
+                f"{url.path} still refused the session after logging in again"
+            )
+        return response
+
+    async def _send(
+        self, method: str, url: URL, **kwargs: Any
+    ) -> aiohttp.ClientResponse:
         try:
-            response = await self._session.get(
-                self._base_url / "web" / "summary",
+            return await self._session.request(
+                method,
+                url,
                 allow_redirects=False,
                 timeout=REQUEST_TIMEOUT,
+                **kwargs,
             )
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise FirenetConnectionError(f"{url.path} request failed: {err}") from err
+
+    async def list_stoves(self) -> list[Stove]:
+        """List the account's stoves from the links on the summary page."""
+        response = await self._request("GET", self._base_url / "web" / "summary")
+        try:
             if response.status != 200:
                 raise FirenetConnectionError(
                     f"Unexpected summary response: {response.status}"
@@ -92,14 +125,13 @@ class FirenetClient:
 
     async def get_status(self, stove_id: str) -> StoveStatus:
         """Read the stove's current state."""
+        response = await self._request(
+            "GET",
+            self._base_url / "api" / "client" / stove_id / "status",
+            # Some clients saw a cache serve stale state without this.
+            params={"nocache": str(int(time.time()))},
+        )
         try:
-            response = await self._session.get(
-                self._base_url / "api" / "client" / stove_id / "status",
-                # Some clients saw a cache serve stale state without this.
-                params={"nocache": str(int(time.time()))},
-                allow_redirects=False,
-                timeout=REQUEST_TIMEOUT,
-            )
             if response.status != 200:
                 raise FirenetConnectionError(
                     f"Unexpected status response: {response.status}"
@@ -110,3 +142,11 @@ class FirenetClient:
         if not isinstance(body, dict):
             raise FirenetConnectionError("Status response is not a JSON object")
         return StoveStatus.from_json(body)
+
+
+def _session_gone(response: aiohttp.ClientResponse) -> bool:
+    """Firenet's two ways of saying "log in first"."""
+    if response.status == 401:
+        return True
+    location = URL(response.headers.get("Location", "")).path
+    return response.status == 302 and location in _LOGIN_PAGES
