@@ -1,5 +1,6 @@
 """The stove's thermostat, and the write path every control goes through."""
 
+import asyncio
 from typing import Any
 
 import aiohttp
@@ -197,3 +198,35 @@ async def test_a_write_fails_when_the_fresh_status_cannot_be_read(
         await set_hvac_mode(hass, HVACMode.OFF)
 
     assert posted_controls(aioclient_mock) == []
+
+
+async def test_writes_are_sent_one_at_a_time(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, firenet
+) -> None:
+    await setup_entry(hass)
+    aioclient_mock.clear_requests()
+    status(aioclient_mock)
+    first_post_started = asyncio.Event()
+    release_first_post = asyncio.Event()
+
+    async def slow_first_post(method, url, data):
+        if not first_post_started.is_set():
+            first_post_started.set()
+            await release_first_post.wait()
+        return AiohttpClientMockResponse(method, url, text="OK")
+
+    aioclient_mock.post(CONTROLS_URL, side_effect=slow_first_post)
+
+    turn_off = hass.async_create_task(set_hvac_mode(hass, HVACMode.OFF))
+    await first_post_started.wait()
+    turn_on = hass.async_create_task(set_hvac_mode(hass, HVACMode.HEAT))
+    for _ in range(20):
+        await asyncio.sleep(0)
+    # The second write hasn't even read the status while the first is in flight.
+    assert [method for method, *_ in aioclient_mock.mock_calls] == ["GET", "POST"]
+
+    release_first_post.set()
+    await turn_off
+    await turn_on
+
+    assert [c["onOff"] for c in posted_controls(aioclient_mock)] == [False, True]
