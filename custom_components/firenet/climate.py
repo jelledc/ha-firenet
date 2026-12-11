@@ -48,7 +48,7 @@ class FirenetClimate(FirenetEntity, ClimateEntity):
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_min_temp = 14
     _attr_max_temp = 28
-    _attr_target_temperature_step = 0.5
+    _attr_target_temperature_step = 1
 
     @property
     def supported_features(self) -> ClimateEntityFeature:

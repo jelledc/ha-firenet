@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,7 +15,7 @@ class ControlChanges:
 
     on: bool | None = None
     operating_mode: OperatingMode | None = None
-    # °C; Firenet keeps it in half degrees.
+    # °C; Firenet only takes whole degrees.
     target_temperature: float | None = None
     # %, a whole number.
     heating_power: int | None = None
@@ -28,8 +29,9 @@ class ControlChanges:
             wire["operatingMode"] = int(self.operating_mode)
         if self.target_temperature is not None:
             # Firenet sends temperatures as strings, and expects them back so.
-            half_degrees = round(self.target_temperature * 2) / 2
-            wire["targetTemperature"] = f"{half_degrees:g}"
+            # Halves round up, as people expect (round() would make 22.5 → 22).
+            whole_degrees = math.floor(self.target_temperature + 0.5)
+            wire["targetTemperature"] = str(whole_degrees)
         if self.heating_power is not None:
             wire["heatingPower"] = int(self.heating_power)
         return wire

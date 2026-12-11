@@ -131,7 +131,7 @@ Types are as observed in the live JSON. Ranges are what clients enforce; RIKA pu
 | `onOff` | bool | Stove switched on | | [A info][a-info] |
 | `operatingMode` | int | 0 manual, 1 automatic, 2 comfort; 3 = bake mode (in RIKA's web JS, per RS's port) | 0–2 (3 rare) | [RS `model.rs#L33-L46`][rs-model-mode], [RS `lib.rs#L347-L352`][rs-lib-status] |
 | `heatingPower` | int | Power for manual/auto, % | 30–100 step 5 in A; OpenAPI says 0–100 | [A `number.py#L15`][a-number], [RS openapi `#L303-L306`][rs-oapi-schema] |
-| `targetTemperature` | **string** °C | Room setpoint (comfort mode) | 14–28 | [A `climate.py#L26-L27`][a-climate-minmax], [RS `lib.rs#L197-L222`][rs-lib-comfort] |
+| `targetTemperature` | **string** °C | Room setpoint (comfort mode) | 14–28, whole degrees only (seen on the owner's stove, 2026-12-11) | [A `climate.py#L26-L27`][a-climate-minmax], [RS `lib.rs#L197-L222`][rs-lib-comfort] |
 | `setBackTemperature` | **string** °C | Setback ("idle") temperature outside schedule | RS 12–20, A 10–25 step 0.5 | [RS `lib.rs#L205-L208`][rs-lib-comfort], [A `number.py#L20`][a-number] |
 | `bakeTemperature` | **string** °C | Oven setpoint (bake-capable models) | `"1024"` = not supported/unset | [A issue #33][a33], [RS `lib.rs#L349-L351`][rs-lib-status] |
 | `ecoMode` | bool | Log-wood eco mode (combi stoves) | | [A `core.py#L1097-L1098`][a-eco] |

@@ -395,7 +395,7 @@ async def test_comfort_offers_the_target_temperature(
     assert state.attributes["temperature"] == 21.0
     assert state.attributes["min_temp"] == 14
     assert state.attributes["max_temp"] == 28
-    assert state.attributes["target_temp_step"] == 0.5
+    assert state.attributes["target_temp_step"] == 1
 
 
 @pytest.mark.parametrize("operating_mode", [0, 1, 3])
@@ -422,7 +422,14 @@ async def set_temperature(hass: HomeAssistant, temperature: float) -> None:
 
 @pytest.mark.parametrize(
     ("temperature", "sent"),
-    [(21.5, "21.5"), (22, "22"), (14, "14"), (28, "28"), (21.3, "21.5")],
+    [
+        (22, "22"),
+        (14, "14"),
+        (28, "28"),
+        (21.4, "21"),
+        (21.5, "22"),
+        (22.5, "23"),
+    ],
 )
 async def test_setting_the_target_temperature_in_comfort_sends_it(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, temperature, sent
