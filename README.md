@@ -1,6 +1,6 @@
 # Firenet for Home Assistant
 
-A Home Assistant integration (domain `firenet`) for a RIKA pellet stove through RIKA's official Firenet cloud. Design decisions are in [docs/decisions.md](docs/decisions.md); facts about the cloud API are in [docs/research/](docs/research/).
+A Home Assistant integration (domain `firenet`) for a RIKA pellet stove through RIKA's official Firenet cloud. It is a personal project, not made or endorsed by RIKA ([about the icon](docs/decisions.md#naming)). Design decisions are in [docs/decisions.md](docs/decisions.md); facts about the cloud API are in [docs/research/](docs/research/).
 
 ## Development
 

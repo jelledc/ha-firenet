@@ -20,6 +20,8 @@ Outcome of the design grilling on 2026-12-11. Background facts about the Firenet
 
 The domain deliberately differs from the fork's `rika_firenet`, so both can be installed at the same time (see [Switching over](#switching-over)).
 
+**Icon** ([#11](https://github.com/jelledc/ha-firenet/issues/11))**:** the flame from RIKA Firenet's own favicon, shipped in `custom_components/firenet/brand/` and never submitted to home-assistant/brands, so the integration stays out of public listings (see [research/home-assistant-custom-integration-brand-icons.md](research/home-assistant-custom-integration-brand-icons.md)). It's RIKA's image: it is used only so the integration is recognisable in Home Assistant, never to suggest the integration is RIKA's own.
+
 ## v1 scope
 
 Single stove.
