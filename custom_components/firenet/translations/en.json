@@ -49,6 +49,9 @@
       },
       "runtime": {
         "name": "Runtime"
+      },
+      "error_code": {
+        "name": "Error code"
       }
     }
   }

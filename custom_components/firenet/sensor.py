@@ -60,6 +60,11 @@ SENSORS: tuple[FirenetSensorEntityDescription, ...] = (
         native_unit_of_measurement=UnitOfTime.HOURS,
         value_fn=lambda status: status.runtime,
     ),
+    FirenetSensorEntityDescription(
+        key="error_code",
+        translation_key="error_code",
+        value_fn=lambda status: status.error_code,
+    ),
 )
 
 

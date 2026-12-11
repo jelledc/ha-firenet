@@ -10,6 +10,7 @@ from .conftest import login_accepted, setup_entry, status, status_json, summary
 STOVE_STATUS = "sensor.living_room_stove_status"
 PELLET_CONSUMPTION = "sensor.living_room_stove_pellet_consumption"
 RUNTIME = "sensor.living_room_stove_runtime"
+ERROR_CODE = "sensor.living_room_stove_error_code"
 
 
 def _firenet_with_status(aioclient_mock: AiohttpClientMocker, body: dict) -> None:
@@ -94,3 +95,21 @@ async def test_runtime_is_the_pellet_runtime_counter(
     assert state.attributes["unit_of_measurement"] == UnitOfTime.HOURS
     assert state.attributes["device_class"] == "duration"
     assert state.attributes["state_class"] == "total_increasing"
+
+
+@pytest.mark.parametrize(
+    ("reported", "shown"),
+    [
+        (0, "0"),  # the recording: no error
+        (8, "8"),  # ignition failed (with statusSubError 16)
+        (32768, "32768"),  # smoke fan
+    ],
+)
+async def test_error_code_reports_the_status_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, reported, shown
+) -> None:
+    _firenet_with_status(aioclient_mock, status_json(sensors={"statusError": reported}))
+
+    await setup_entry(hass)
+
+    assert hass.states.get(ERROR_CODE).state == shown

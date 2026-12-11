@@ -49,6 +49,9 @@
       },
       "runtime": {
         "name": "Branduren"
+      },
+      "error_code": {
+        "name": "Foutcode"
       }
     }
   }
