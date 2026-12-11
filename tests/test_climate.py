@@ -22,6 +22,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 
 from .conftest import (
     BASE_URL,
+    LOGIN_URL,
     STATUS_URL,
     STOVE_ID,
     login_accepted,
@@ -248,3 +249,25 @@ async def test_turn_on_and_off_switch_the_stove(
     )
 
     assert [c["onOff"] for c in posted_controls(aioclient_mock)] == [on_off]
+
+
+async def test_a_write_on_an_expired_session_logs_in_again_and_lands(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, firenet
+) -> None:
+    await setup_entry(hass)
+    aioclient_mock.clear_requests()
+    login_accepted(aioclient_mock)
+    status(aioclient_mock)
+    aioclient_mock.post(
+        CONTROLS_URL,
+        side_effect=responses(
+            {"status": 401, "text": "Authorisation required!"}, {"text": "OK"}
+        ),
+    )
+
+    await set_hvac_mode(hass, HVACMode.OFF)
+
+    assert [c["onOff"] for c in posted_controls(aioclient_mock)] == [False, False]
+    assert [str(url) for method, url, *_ in aioclient_mock.mock_calls].count(
+        LOGIN_URL
+    ) == 1
