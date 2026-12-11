@@ -19,11 +19,13 @@ The tests drive Home Assistant through its public surface (config flows, config 
 
 ### Dev Home Assistant
 
-A local Home Assistant runs from the same venv against the real stove. Its config lives in `config/`; `config/custom_components` is a symlink to this repo's `custom_components`, so code changes show up after a restart.
+A local Home Assistant runs against the real stove. Its config lives in `config/`; `config/custom_components` is a symlink to this repo's `custom_components`, so code changes show up after a restart.
 
 ```sh
-uv run hass -c config
+uvx --python 3.14 --from homeassistant==2026.12.2 hass -c config
 ```
+
+It runs in its own uvx environment rather than the project venv, because the test harness (`pytest-homeassistant-custom-component`) pins an older Home Assistant. Keep this version at the latest patch release: 2026.12.2 fixes the orjson vulnerabilities in earlier versions. Home Assistant's "Unsupported installation method" repair is expected for this kind of install and can be ignored.
 
 Open <http://localhost:8123>, create a user, then go to Settings → Devices & services → Add integration → **Firenet** and sign in with your Firenet email and password. The first start takes a minute while Home Assistant installs its own dependencies. Everything Home Assistant writes into `config/` is git-ignored.
 
