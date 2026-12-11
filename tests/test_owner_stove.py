@@ -78,6 +78,7 @@ async def test_the_owners_stove(
     assert state("sensor.living_room_stove_status") == stove_status
     assert state("sensor.living_room_stove_room_temperature") == room
     assert state("number.living_room_stove_heating_power") == "50"
+    assert float(state("number.living_room_stove_setback_temperature")) == 17
     assert state("sensor.living_room_stove_error_code") == "0"
 
 

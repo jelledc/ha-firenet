@@ -144,6 +144,7 @@ class StoveStatus:
     runtime: int | None
     error_code: int | None
     heating_power: int | None
+    setback_temperature: float | None
     controls: Mapping[str, Any]
     sensors: Mapping[str, Any]
 
@@ -161,6 +162,7 @@ class StoveStatus:
             runtime=parse_int(sensors.get("parameterRuntimePellets")),
             error_code=parse_int(sensors.get("statusError")),
             heating_power=parse_int(controls.get("heatingPower")),
+            setback_temperature=parse_temperature(controls.get("setBackTemperature")),
             controls=dict(controls),
             sensors=dict(sensors),
         )

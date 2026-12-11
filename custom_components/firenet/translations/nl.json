@@ -51,6 +51,9 @@
     "number": {
       "heating_power": {
         "name": "Verwarmingsvermogen"
+      },
+      "setback_temperature": {
+        "name": "Verlaagde temperatuur"
       }
     },
     "sensor": {
