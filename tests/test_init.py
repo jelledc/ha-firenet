@@ -17,8 +17,11 @@ from .conftest import (
     PASSWORD,
     STOVE_ID,
     STOVE_NAME,
+    login_accepted,
     login_rejected,
     setup_entry,
+    status,
+    summary,
 )
 
 
@@ -83,3 +86,32 @@ async def test_rejected_password_at_setup_starts_reauth(
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert any(entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
+
+
+async def test_account_without_a_stove_fails_setup_with_a_clear_error(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock, "summary_no_stove.html")
+
+    entry = await setup_entry(hass)
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert entry.error_reason_translation_key == "no_stoves"
+    assert not any(entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
+
+
+async def test_only_the_first_stove_of_the_account_gets_a_device(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock, "summary_two_stoves.html")
+    status(aioclient_mock)
+
+    entry = await setup_entry(hass)
+
+    assert entry.state is ConfigEntryState.LOADED
+    devices = dr.async_entries_for_config_entry(device_registry, entry.entry_id)
+    assert [device.identifiers for device in devices] == [{(DOMAIN, STOVE_ID)}]

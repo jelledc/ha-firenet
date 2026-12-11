@@ -5,12 +5,15 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
-from homeassistant.helpers import device_registry as dr
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryError,
+    ConfigEntryNotReady,
+)
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import FirenetAuthError, FirenetClient, FirenetConnectionError
-from .const import DOMAIN, MANUFACTURER
+from .const import DOMAIN
 from .coordinator import FirenetCoordinator
 
 PLATFORMS = [Platform.CLIMATE, Platform.NUMBER, Platform.SENSOR]
@@ -35,16 +38,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: FirenetConfigEntry) -> b
     except FirenetConnectionError as err:
         raise ConfigEntryNotReady(str(err)) from err
 
-    device_registry = dr.async_get(hass)
-    for stove in stoves:
-        device_registry.async_get_or_create(
-            config_entry_id=entry.entry_id,
-            identifiers={(DOMAIN, stove.id)},
-            manufacturer=MANUFACTURER,
-            name=stove.name,
-        )
+    if not stoves:
+        raise ConfigEntryError(translation_domain=DOMAIN, translation_key="no_stoves")
 
-    # v1 supports a single stove: the account's first.
+    # v1 supports a single stove: the account's first. Its entities create the
+    # device; other stoves on the account are left alone.
     coordinator = FirenetCoordinator(hass, entry, client, stoves[0])
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator

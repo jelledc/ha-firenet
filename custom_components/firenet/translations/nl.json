@@ -93,6 +93,9 @@
     },
     "target_temperature_needs_comfort": {
       "message": "De doeltemperatuur kan alleen in de Comfort-preset worden ingesteld."
+    },
+    "no_stoves": {
+      "message": "Er is geen kachel gevonden op dit Firenet-account."
     }
   }
 }
