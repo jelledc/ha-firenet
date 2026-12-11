@@ -1,14 +1,25 @@
 """Setting up a Firenet config entry."""
 
-from homeassistant.config_entries import ConfigEntryState
+import aiohttp
+import pytest
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.firenet.const import DOMAIN
 
-from .conftest import EMAIL, PASSWORD, STOVE_ID, STOVE_NAME, setup_entry
+from .conftest import (
+    EMAIL,
+    LOGIN_URL,
+    PASSWORD,
+    STOVE_ID,
+    STOVE_NAME,
+    login_rejected,
+    setup_entry,
+)
 
 
 async def test_setup_creates_one_device_for_the_stove(
@@ -43,3 +54,32 @@ async def test_unloading_removes_the_entities(hass: HomeAssistant, firenet) -> N
     assert entry.state is ConfigEntryState.NOT_LOADED
     state = hass.states.get("sensor.living_room_stove_room_temperature")
     assert state is None or state.state == "unavailable"
+
+
+@pytest.mark.parametrize(
+    "outage",
+    [
+        {"exc": aiohttp.ClientConnectionError()},
+        {"exc": TimeoutError()},
+        {"status": 503, "text": "Service Unavailable"},
+    ],
+)
+async def test_unreachable_cloud_at_setup_is_retried_later(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, outage
+) -> None:
+    aioclient_mock.post(LOGIN_URL, **outage)
+
+    entry = await setup_entry(hass)
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_rejected_password_at_setup_starts_reauth(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    login_rejected(aioclient_mock)
+
+    entry = await setup_entry(hass)
+
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    assert any(entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
