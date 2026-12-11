@@ -1,0 +1,80 @@
+"""The owner's own stove (a DOMO II), from captures of its /status response.
+
+Captured 2026-12-11; files are named status_domo_ii_<operating mode>_<on|off>.
+Scrubbed: name and stoveID replaced with STOVE_NAME / STOVE_ID.
+"""
+
+import pytest
+from homeassistant.components.climate import HVACMode
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+
+from .conftest import login_accepted, setup_entry, status, status_json, summary
+
+
+@pytest.mark.parametrize(
+    ("fixture", "hvac_mode", "preset", "stove_status", "room"),
+    [
+        # Main/sub state 1/3: on, but waiting (room warm enough, or outside
+        # the heating times).
+        (
+            "status_domo_ii_comfort_on.json",
+            HVACMode.HEAT,
+            "comfort",
+            "standby",
+            "22.0",
+        ),
+        (
+            "status_domo_ii_automatic_on.json",
+            HVACMode.HEAT,
+            "automatic",
+            "standby",
+            "21.9",
+        ),
+        # Main/sub state 1/0: switched off; the mode is kept.
+        ("status_domo_ii_automatic_off.json", HVACMode.OFF, "automatic", "off", "21.8"),
+        ("status_domo_ii_manual_off.json", HVACMode.OFF, "manual", "off", "21.9"),
+    ],
+)
+async def test_the_owners_stove(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    fixture,
+    hvac_mode,
+    preset,
+    stove_status,
+    room,
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(aioclient_mock, status_json(fixture=fixture))
+
+    await setup_entry(hass)
+
+    climate = hass.states.get("climate.living_room_stove")
+    assert climate.state == hvac_mode
+    assert climate.attributes["preset_mode"] == preset
+
+    def state(entity_id: str) -> str:
+        return hass.states.get(entity_id).state
+
+    assert state("sensor.living_room_stove_status") == stove_status
+    assert state("sensor.living_room_stove_room_temperature") == room
+    assert state("number.living_room_stove_heating_power") == "50"
+    assert state("sensor.living_room_stove_error_code") == "0"
+
+
+async def test_the_target_temperature_shows_in_comfort(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(aioclient_mock, status_json(fixture="status_domo_ii_comfort_on.json"))
+
+    await setup_entry(hass)
+
+    climate = hass.states.get("climate.living_room_stove")
+    assert climate.attributes["temperature"] == 22
+    assert climate.attributes["current_temperature"] == 22
+    assert hass.states.get("sensor.living_room_stove_pellet_consumption").state == "416"
+    assert hass.states.get("sensor.living_room_stove_runtime").state == "421"
