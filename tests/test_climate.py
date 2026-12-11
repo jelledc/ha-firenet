@@ -11,10 +11,14 @@ from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMocker,
+    AiohttpClientMockResponse,
+)
 
 from .conftest import (
     BASE_URL,
+    STATUS_URL,
     STOVE_ID,
     login_accepted,
     setup_entry,
@@ -112,3 +116,41 @@ async def test_heat_turns_the_stove_on_and_shows_it_without_waiting_for_a_poll(
 
     assert [c["onOff"] for c in posted_controls(aioclient_mock)] == [True]
     assert hass.states.get(CLIMATE).state == HVACMode.HEAT
+
+
+def responses(*replies: dict[str, Any]):
+    """A side effect that answers successive requests with `replies`, in order."""
+    pending = list(replies)
+
+    async def reply(method, url, data):
+        return AiohttpClientMockResponse(method, url, **pending.pop(0))
+
+    return reply
+
+
+async def test_outdated_revision_is_retried_once_on_fresh_controls(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, firenet
+) -> None:
+    await setup_entry(hass)
+    first = status_json(controls={"revision": 1700000001})
+    # The Firenet app wrote in between: new revision and a new heating power.
+    second = status_json(controls={"revision": 1700000002, "heatingPower": 80})
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(
+        STATUS_URL,
+        side_effect=responses({"json": first}, {"json": second}, {"json": second}),
+    )
+    aioclient_mock.post(
+        CONTROLS_URL,
+        side_effect=responses(
+            {"status": 404, "text": "Revision 1700000001 is outdated!"},
+            {"text": "OK"},
+        ),
+    )
+
+    await set_hvac_mode(hass, HVACMode.OFF)
+
+    assert posted_controls(aioclient_mock) == [
+        {**first["controls"], "onOff": False},
+        {**second["controls"], "onOff": False},
+    ]

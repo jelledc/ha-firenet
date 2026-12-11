@@ -23,6 +23,10 @@ REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
 _STOVE_LINK = re.compile(r'href="/web/stove/(\d+)"[^>]*>([^<]*)<')
 
 
+class _RevisionOutdated(Exception):
+    """Another writer changed the controls since they were read."""
+
+
 @dataclass(frozen=True)
 class Stove:
     """A stove registered on the Firenet account."""
@@ -117,8 +121,18 @@ class FirenetClient:
         """Change only the given controls; every other control keeps its value.
 
         Firenet replaces the whole controls object and locks it by `revision`,
-        so the controls are re-read right before the write.
+        so the controls are re-read right before the write. If another writer
+        got in between ("Revision N is outdated!"), it is tried once more.
         """
+        try:
+            await self._write_controls(stove_id, changes)
+        except _RevisionOutdated:
+            try:
+                await self._write_controls(stove_id, changes)
+            except _RevisionOutdated as err:
+                raise FirenetConnectionError(str(err)) from err
+
+    async def _write_controls(self, stove_id: str, changes: Mapping[str, Any]) -> None:
         current = await self.get_status(stove_id)
         controls = {**current.controls, **changes}
         try:
@@ -131,7 +145,10 @@ class FirenetClient:
             body = await response.text()
         except (aiohttp.ClientError, TimeoutError) as err:
             raise FirenetConnectionError(f"Controls request failed: {err}") from err
-        if response.status != 200 or "OK" not in body:
-            raise FirenetConnectionError(
-                f"Firenet refused the controls: {response.status} {body[:100]!r}"
-            )
+        if response.status == 200 and "OK" in body:
+            return
+        if "is outdated" in body:
+            raise _RevisionOutdated(body.strip())
+        raise FirenetConnectionError(
+            f"Firenet refused the controls: {response.status} {body[:100]!r}"
+        )
