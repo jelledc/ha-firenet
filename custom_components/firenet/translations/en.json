@@ -31,7 +31,17 @@
       "status": {
         "name": "Status",
         "state": {
-          "starting_up": "Starting up"
+          "off": "Stove off",
+          "standby": "Standby",
+          "external_request": "External request",
+          "ignition": "Ignition on",
+          "starting_up": "Starting up",
+          "running": "Running",
+          "clean": "Clean",
+          "big_clean": "Big clean",
+          "burn_off": "Burn off",
+          "split_log_check": "Split log check",
+          "split_log_mode": "Split log mode"
         }
       }
     }

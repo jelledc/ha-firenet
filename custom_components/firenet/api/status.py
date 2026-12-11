@@ -25,14 +25,47 @@ def parse_temperature(value: Any) -> float | None:
 class StoveState(StrEnum):
     """What the stove is doing, as RIKA's own web page names it."""
 
+    OFF = "off"
+    STANDBY = "standby"
+    EXTERNAL_REQUEST = "external_request"
+    IGNITION = "ignition"
     STARTING_UP = "starting_up"
+    RUNNING = "running"
+    CLEAN = "clean"
+    BIG_CLEAN = "big_clean"
+    BURN_OFF = "burn_off"
+    SPLIT_LOG_CHECK = "split_log_check"
+    SPLIT_LOG_MODE = "split_log_mode"
+
+
+_IDLE_SUB_STATES = {
+    0: StoveState.OFF,
+    1: StoveState.STANDBY,
+    2: StoveState.EXTERNAL_REQUEST,
+    3: StoveState.STANDBY,
+}
+_MAIN_STATES = {
+    2: StoveState.IGNITION,
+    3: StoveState.STARTING_UP,
+    4: StoveState.RUNNING,
+    6: StoveState.BURN_OFF,
+    **dict.fromkeys((11, 13, 14, 16, 17, 50), StoveState.SPLIT_LOG_CHECK),
+    **dict.fromkeys((20, 21), StoveState.SPLIT_LOG_MODE),
+}
 
 
 def stove_state(sensors: Mapping[str, Any]) -> StoveState | None:
-    """RIKA's web-page algorithm over statusMainState / statusSubState."""
-    if sensors.get("statusMainState") == 3:
-        return StoveState.STARTING_UP
-    return None
+    """RIKA's web-page algorithm over statusMainState / statusSubState.
+
+    None for a combination the algorithm doesn't name.
+    """
+    main = sensors.get("statusMainState")
+    sub = sensors.get("statusSubState")
+    if main == 1:
+        return _IDLE_SUB_STATES.get(sub)
+    if main == 5:
+        return StoveState.BIG_CLEAN if sub in (3, 4) else StoveState.CLEAN
+    return _MAIN_STATES.get(main)
 
 
 @dataclass(frozen=True)

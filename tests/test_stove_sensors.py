@@ -1,10 +1,18 @@
 """The stove's status, pellet consumption, runtime and error code sensors."""
 
+import pytest
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from .conftest import setup_entry
+from .conftest import login_accepted, setup_entry, status, status_json, summary
 
 STOVE_STATUS = "sensor.living_room_stove_status"
+
+
+def _firenet_with_status(aioclient_mock: AiohttpClientMocker, body: dict) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(aioclient_mock, body)
 
 
 async def test_status_shows_what_the_stove_is_doing(
@@ -17,3 +25,41 @@ async def test_status_shows_what_the_stove_is_doing(
     assert state is not None
     assert state.state == "starting_up"
     assert state.attributes["device_class"] == "enum"
+
+
+# RIKA's web-page algorithm, as quoted in docs/research/rika-firenet-cloud-api.md.
+@pytest.mark.parametrize(
+    ("main", "sub", "shown"),
+    [
+        (1, 0, "off"),
+        (1, 1, "standby"),
+        (1, 2, "external_request"),
+        (1, 3, "standby"),
+        (2, 0, "ignition"),
+        (3, 1, "starting_up"),
+        (4, 0, "running"),
+        (5, 0, "clean"),
+        (5, 3, "big_clean"),
+        (5, 4, "big_clean"),
+        (6, 0, "burn_off"),
+        (11, 0, "split_log_check"),
+        (13, 0, "split_log_check"),
+        (14, 0, "split_log_check"),
+        (16, 0, "split_log_check"),
+        (17, 0, "split_log_check"),
+        (50, 0, "split_log_check"),
+        (20, 0, "split_log_mode"),
+        (21, 0, "split_log_mode"),
+    ],
+)
+async def test_status_follows_rikas_algorithm(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, main, sub, shown
+) -> None:
+    _firenet_with_status(
+        aioclient_mock,
+        status_json(sensors={"statusMainState": main, "statusSubState": sub}),
+    )
+
+    await setup_entry(hass)
+
+    assert hass.states.get(STOVE_STATUS).state == shown

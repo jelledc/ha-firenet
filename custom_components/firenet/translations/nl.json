@@ -31,7 +31,17 @@
       "status": {
         "name": "Status",
         "state": {
-          "starting_up": "Opstarten"
+          "off": "Kachel uit",
+          "standby": "Stand-by",
+          "external_request": "Externe aanvraag",
+          "ignition": "Ontsteking aan",
+          "starting_up": "Opstarten",
+          "running": "In bedrijf",
+          "clean": "Reinigen",
+          "big_clean": "Grote reiniging",
+          "burn_off": "Uitbranden",
+          "split_log_check": "Houtblokcontrole",
+          "split_log_mode": "Houtblokmodus"
         }
       }
     }
