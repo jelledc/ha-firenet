@@ -51,6 +51,9 @@
     "number": {
       "heating_power": {
         "name": "Heating power"
+      },
+      "setback_temperature": {
+        "name": "Setback temperature"
       }
     },
     "sensor": {

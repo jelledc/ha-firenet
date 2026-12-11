@@ -29,6 +29,7 @@ Single stove.
   - Presets: Firenet's own modes **Manual**, **Automatic** and **Comfort** (`operatingMode` 0/1/2), labelled in English and Dutch. The Dutch labels for presets and stove states are our own, not the Firenet app's: the owner compared them on 2026-12-11 and found ours clearer. HVAC "Auto" is not used, because in Home Assistant it means something other than Firenet's Automatic.
   - Target temperature only in Comfort. The stove ignores it in Manual.
 - **Heating power %**: a number entity, used by Manual and Automatic.
+- **Setback temperature**: a number entity, 12–20 °C in whole degrees as the owner's Firenet app allows (`setBackTemperature`). Comfort keeps it outside the heating times; it's shown in every mode, so it can be set ahead of time. Added after v1 ([#14](https://github.com/jelledc/ha-firenet/issues/14)).
 - **Sensors**: room temperature, stove status, consumption, runtime, error code.
 
 **Not in v1:**
