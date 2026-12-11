@@ -15,7 +15,7 @@
       }
     },
     "error": {
-      "invalid_auth": "[%key:common::config_flow::error::invalid_auth%]",
+      "invalid_auth": "Invalid credentials",
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
       "no_stoves": "No stove was found on this Firenet account."
     },
