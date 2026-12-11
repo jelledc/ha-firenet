@@ -28,6 +28,7 @@ PASSWORD = "correct horse"
 STOVE_ID = "12345678"
 STOVE_NAME = "Living room stove"
 STATUS_URL = f"{BASE_URL}/api/client/{STOVE_ID}/status"
+CONTROLS_URL = f"{BASE_URL}/api/client/{STOVE_ID}/controls"
 
 # A live /status response for a DOMO MultiAir (2023-11), from the fork's info.md:
 # https://github.com/antibill51/rika-firenet-custom-component/blob/8addc3e3accae79afc67c8b623634ea4f56a3252/info.md#L25-L173
@@ -150,3 +151,27 @@ def _logins(aioclient_mock: AiohttpClientMocker) -> list:
 def login_calls(aioclient_mock: AiohttpClientMocker) -> int:
     """How many times the integration posted the login form."""
     return len(_logins(aioclient_mock))
+
+
+def controls_accepted(aioclient_mock: AiohttpClientMocker) -> None:
+    """Firenet accepts every controls write."""
+    aioclient_mock.post(CONTROLS_URL, text="OK")
+
+
+def posted_controls(aioclient_mock: AiohttpClientMocker) -> list[dict[str, Any]]:
+    """The controls bodies POSTed to Firenet, in order."""
+    return [
+        data
+        for method, url, data, _ in aioclient_mock.mock_calls
+        if method == "POST" and str(url) == CONTROLS_URL
+    ]
+
+
+def responses(*replies: dict[str, Any]):
+    """A side effect that answers successive requests with `replies`, in order."""
+    pending = list(replies)
+
+    async def reply(method, url, data):
+        return AiohttpClientMockResponse(method, url, **pending.pop(0))
+
+    return reply

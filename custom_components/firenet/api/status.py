@@ -127,6 +127,7 @@ class StoveStatus:
     pellet_consumption: int | None
     runtime: int | None
     error_code: int | None
+    heating_power: int | None
     controls: Mapping[str, Any]
     sensors: Mapping[str, Any]
 
@@ -145,6 +146,7 @@ class StoveStatus:
             pellet_consumption=parse_int(sensors.get("parameterFeedRateTotal")),
             runtime=parse_int(sensors.get("parameterRuntimePellets")),
             error_code=parse_int(sensors.get("statusError")),
+            heating_power=parse_int(controls.get("heatingPower")),
             controls=dict(controls),
             sensors=dict(sensors),
         )

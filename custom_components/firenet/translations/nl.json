@@ -48,6 +48,11 @@
         }
       }
     },
+    "number": {
+      "heating_power": {
+        "name": "Verwarmingsvermogen"
+      }
+    },
     "sensor": {
       "room_temperature": {
         "name": "Kamertemperatuur"

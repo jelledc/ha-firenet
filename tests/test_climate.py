@@ -1,7 +1,6 @@
 """The stove's thermostat, and the write path every control goes through."""
 
 import asyncio
-from typing import Any
 
 import aiohttp
 import pytest
@@ -33,11 +32,14 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 from custom_components.firenet.const import DOMAIN
 
 from .conftest import (
-    BASE_URL,
+    CONTROLS_URL,
     LOGIN_URL,
     STATUS_URL,
     STOVE_ID,
+    controls_accepted,
     login_accepted,
+    posted_controls,
+    responses,
     setup_entry,
     status,
     status_json,
@@ -46,21 +48,7 @@ from .conftest import (
 )
 
 CLIMATE = "climate.living_room_stove"
-CONTROLS_URL = f"{BASE_URL}/api/client/{STOVE_ID}/controls"
 FRESH_REVISION = 1700999999
-
-
-def controls_accepted(aioclient_mock: AiohttpClientMocker) -> None:
-    aioclient_mock.post(CONTROLS_URL, text="OK")
-
-
-def posted_controls(aioclient_mock: AiohttpClientMocker) -> list[dict[str, Any]]:
-    """The controls bodies POSTed to Firenet, in order."""
-    return [
-        data
-        for method, url, data, _ in aioclient_mock.mock_calls
-        if method == "POST" and str(url) == CONTROLS_URL
-    ]
 
 
 async def set_hvac_mode(hass: HomeAssistant, mode: HVACMode) -> None:
@@ -134,16 +122,6 @@ async def test_heat_turns_the_stove_on_and_shows_it_without_waiting_for_a_poll(
 
     assert [c["onOff"] for c in posted_controls(aioclient_mock)] == [True]
     assert hass.states.get(CLIMATE).state == HVACMode.HEAT
-
-
-def responses(*replies: dict[str, Any]):
-    """A side effect that answers successive requests with `replies`, in order."""
-    pending = list(replies)
-
-    async def reply(method, url, data):
-        return AiohttpClientMockResponse(method, url, **pending.pop(0))
-
-    return reply
 
 
 async def test_outdated_revision_is_retried_once_on_fresh_controls(
