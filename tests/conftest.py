@@ -35,10 +35,10 @@ STOVE_NAME = "Living room stove"
 STATUS_URL = f"{BASE_URL}/api/client/{STOVE_ID}/status"
 CONTROLS_URL = f"{BASE_URL}/api/client/{STOVE_ID}/controls"
 
-# A live /status response for a DOMO MultiAir (2023-11), from the fork's info.md:
-# https://github.com/antibill51/rika-firenet-custom-component/blob/8addc3e3accae79afc67c8b623634ea4f56a3252/info.md#L25-L173
+# A live /status response from the owner's DOMO II (2026-12-11), on and burning
+# in Comfort. The other captures in tests/fixtures are named the same way.
 # Scrubbed: name and stoveID replaced with STOVE_NAME / STOVE_ID.
-STATUS_FIXTURE = "status_domo_multiair.json"
+STATUS_FIXTURE = "status_domo_ii_comfort_running.json"
 
 
 @pytest.fixture(autouse=True)

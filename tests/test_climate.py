@@ -71,7 +71,7 @@ async def test_thermostat_shows_heat_and_the_room_temperature(
     state = hass.states.get(CLIMATE)
     assert state.state == HVACMode.HEAT
     assert state.attributes["hvac_modes"] == [HVACMode.OFF, HVACMode.HEAT]
-    assert state.attributes["current_temperature"] == 18.1
+    assert state.attributes["current_temperature"] == 21.4
 
 
 async def test_thermostat_is_off_when_the_stove_is_off(

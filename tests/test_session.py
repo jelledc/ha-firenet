@@ -110,7 +110,7 @@ async def test_polls_never_log_in_while_the_session_works(
     await next_poll(hass, freezer)
 
     assert login_calls(aioclient_mock) == 1
-    assert hass.states.get(ROOM_TEMPERATURE).state == "18.1"
+    assert hass.states.get(ROOM_TEMPERATURE).state == "21.4"
 
 
 async def test_rejected_password_during_polling_starts_reauth(

@@ -38,7 +38,7 @@ async def test_room_temperature_shows_the_stoves_reading(
 
     state = hass.states.get(ROOM_TEMPERATURE)
     assert state is not None
-    assert state.state == "18.1"
+    assert state.state == "21.4"
     assert state.attributes["unit_of_measurement"] == UnitOfTemperature.CELSIUS
     assert state.attributes["device_class"] == "temperature"
     assert state.attributes["state_class"] == "measurement"
@@ -97,7 +97,7 @@ async def test_room_temperature_updates_every_30_seconds(
     freezer.tick(timedelta(seconds=28))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert hass.states.get(ROOM_TEMPERATURE).state == "18.1"
+    assert hass.states.get(ROOM_TEMPERATURE).state == "21.4"
 
     freezer.tick(timedelta(seconds=3))
     async_fire_time_changed(hass)

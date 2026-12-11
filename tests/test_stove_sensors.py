@@ -35,10 +35,10 @@ async def test_status_shows_what_the_stove_is_doing(
 ) -> None:
     await setup_entry(hass)
 
-    # The recording has statusMainState 3, statusSubState 1.
+    # The recording has statusMainState 4, statusSubState 3.
     state = hass.states.get(STOVE_STATUS)
     assert state is not None
-    assert state.state == "starting_up"
+    assert state.state == "running"
     assert state.attributes["device_class"] == "enum"
 
 
@@ -86,10 +86,10 @@ async def test_pellet_consumption_is_the_lifetime_total(
 ) -> None:
     await setup_entry(hass)
 
-    # The recording has parameterFeedRateTotal 4500.
+    # The recording has parameterFeedRateTotal 420.
     state = hass.states.get(PELLET_CONSUMPTION)
     assert state is not None
-    assert state.state == "4500"
+    assert state.state == "420"
     assert state.attributes["unit_of_measurement"] == UnitOfMass.KILOGRAMS
     assert state.attributes["device_class"] == "weight"
     assert state.attributes["state_class"] == "total_increasing"
@@ -100,10 +100,10 @@ async def test_runtime_is_the_pellet_runtime_counter(
 ) -> None:
     await setup_entry(hass)
 
-    # The recording has parameterRuntimePellets 5024.
+    # The recording has parameterRuntimePellets 425.
     state = hass.states.get(RUNTIME)
     assert state is not None
-    assert state.state == "5024"
+    assert state.state == "425"
     assert state.attributes["unit_of_measurement"] == UnitOfTime.HOURS
     assert state.attributes["device_class"] == "duration"
     assert state.attributes["state_class"] == "total_increasing"
@@ -201,7 +201,7 @@ async def test_unknown_state_combination_is_unknown(
 
     assert hass.states.get(STOVE_STATUS).state == STATE_UNKNOWN
     # The other sensors are unaffected.
-    assert hass.states.get(PELLET_CONSUMPTION).state == "4500"
+    assert hass.states.get(PELLET_CONSUMPTION).state == "420"
 
 
 @pytest.mark.parametrize("language", ["en", "nl"])

@@ -44,7 +44,7 @@ async def test_heating_power_shows_the_stoves_setting(
 
     state = hass.states.get(HEATING_POWER)
     # The recorded sample's heatingPower.
-    assert state.state == "45"
+    assert state.state == "50"
     assert state.attributes["min"] == 30
     assert state.attributes["max"] == 100
     assert state.attributes["step"] == 5
