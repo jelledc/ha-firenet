@@ -10,11 +10,17 @@ from homeassistant.components.climate import (
     ATTR_PRESET_MODE,
     SERVICE_SET_HVAC_MODE,
     SERVICE_SET_PRESET_MODE,
+    SERVICE_SET_TEMPERATURE,
     ClimateEntityFeature,
     HVACMode,
 )
 from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN
-from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, SERVICE_TURN_ON
+from homeassistant.const import (
+    ATTR_ENTITY_ID,
+    ATTR_TEMPERATURE,
+    SERVICE_TURN_OFF,
+    SERVICE_TURN_ON,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -405,3 +411,32 @@ async def test_other_modes_offer_no_target_temperature(
         ClimateEntityFeature.TARGET_TEMPERATURE
     )
     assert "temperature" not in state.attributes
+
+
+async def set_temperature(hass: HomeAssistant, temperature: float) -> None:
+    await hass.services.async_call(
+        CLIMATE_DOMAIN,
+        SERVICE_SET_TEMPERATURE,
+        {ATTR_ENTITY_ID: CLIMATE, ATTR_TEMPERATURE: temperature},
+        blocking=True,
+    )
+
+
+@pytest.mark.parametrize(
+    ("temperature", "sent"),
+    [(21.5, "21.5"), (22, "22"), (14, "14"), (28, "28"), (21.3, "21.5")],
+)
+async def test_setting_the_target_temperature_in_comfort_sends_it(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, temperature, sent
+) -> None:
+    await setup_in_mode(hass, aioclient_mock, 2)
+    fresh = status_json(controls={"revision": FRESH_REVISION, "operatingMode": 2})
+    aioclient_mock.clear_requests()
+    status(aioclient_mock, fresh)
+    controls_accepted(aioclient_mock)
+
+    await set_temperature(hass, temperature)
+
+    assert posted_controls(aioclient_mock) == [
+        {**fresh["controls"], "targetTemperature": sent}
+    ]

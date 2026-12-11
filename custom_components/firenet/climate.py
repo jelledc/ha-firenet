@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.climate import (
     ClimateEntity,
     ClimateEntityDescription,
     ClimateEntityFeature,
     HVACMode,
 )
-from homeassistant.const import UnitOfTemperature
+from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -73,6 +75,11 @@ class FirenetClimate(FirenetEntity, ClimateEntity):
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         await self.async_write_controls(onOff=hvac_mode == HVACMode.HEAT)
+
+    async def async_set_temperature(self, **kwargs: Any) -> None:
+        # Firenet takes the setpoint as a string, in half degrees.
+        half_degrees = round(kwargs[ATTR_TEMPERATURE] * 2) / 2
+        await self.async_write_controls(targetTemperature=f"{half_degrees:g}")
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         await self.async_write_controls(operatingMode=OPERATING_MODES[preset_mode])
