@@ -61,10 +61,12 @@ Single stove.
 ## Development and testing
 
 - **Dev instance**: a local Home Assistant (`hass -c ./config` from the project's uv venv, with `custom_components/firenet` linked in) against the real stove. Writes from dev really change the stove. The owner's real Home Assistant only gets released versions.
-- **Tests** (pytest):
-  - API client against recorded status JSON: samples from the fork's issues plus a capture from the owner's stove
-  - Home Assistant side (config flow, coordinator, entities) with `pytest-homeassistant-custom-component` against a fake client
-  - no automated tests against the live cloud; real-stove checks happen by hand in dev
+- **Tests** (pytest): **one seam, at Firenet's HTTP boundary.**
+  - Tests drive Home Assistant through its public surface (config entries, service calls, entity states) with `pytest-homeassistant-custom-component`.
+  - Only rika-firenet.com is faked, from recorded responses: samples from the fork's issues plus a capture from the owner's stove. Tests can also assert the exact `controls` body that was POSTed.
+  - The `api/` package gets no fake of its own. Edge cases hard to reach through Home Assistant are tested directly against the same HTTP fake.
+  - No automated tests against the live cloud; real-stove checks happen by hand in dev.
+  - This replaces the two-seam plan from the grilling (client against fixtures, Home Assistant against a fake client): a fake client could drift from the real one on `401`s, stale revisions and sentinel values.
 - **Tooling**:
   - `uv` for the venv and dependencies
   - `ruff` for linting and formatting
