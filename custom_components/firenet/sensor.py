@@ -17,7 +17,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from . import FirenetConfigEntry
-from .api import StoveStatus
+from .api import StoveState, StoveStatus
 from .entity import FirenetEntity
 
 
@@ -36,6 +36,13 @@ SENSORS: tuple[FirenetSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         value_fn=lambda status: status.room_temperature,
+    ),
+    FirenetSensorEntityDescription(
+        key="status",
+        translation_key="status",
+        device_class=SensorDeviceClass.ENUM,
+        options=[state.value for state in StoveState],
+        value_fn=lambda status: status.state,
     ),
 )
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
 # Firenet sends "1024" for a temperature it has no sensor or setting for.
@@ -21,6 +22,19 @@ def parse_temperature(value: Any) -> float | None:
     return None if number == NO_VALUE else number
 
 
+class StoveState(StrEnum):
+    """What the stove is doing, as RIKA's own web page names it."""
+
+    STARTING_UP = "starting_up"
+
+
+def stove_state(sensors: Mapping[str, Any]) -> StoveState | None:
+    """RIKA's web-page algorithm over statusMainState / statusSubState."""
+    if sensors.get("statusMainState") == 3:
+        return StoveState.STARTING_UP
+    return None
+
+
 @dataclass(frozen=True)
 class StoveStatus:
     """One read of a stove's /status.
@@ -33,6 +47,7 @@ class StoveStatus:
     stove_id: str
     name: str
     room_temperature: float | None
+    state: StoveState | None
     controls: Mapping[str, Any]
     sensors: Mapping[str, Any]
 
@@ -43,6 +58,7 @@ class StoveStatus:
             stove_id=str(body.get("stoveID", "")),
             name=str(body.get("name", "")),
             room_temperature=parse_temperature(sensors.get("inputRoomTemperature")),
+            state=stove_state(sensors),
             controls=dict(body.get("controls") or {}),
             sensors=dict(sensors),
         )

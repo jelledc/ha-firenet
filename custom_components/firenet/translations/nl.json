@@ -27,6 +27,12 @@
     "sensor": {
       "room_temperature": {
         "name": "Kamertemperatuur"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "starting_up": "Opstarten"
+        }
       }
     }
   }
