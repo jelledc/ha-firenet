@@ -456,3 +456,18 @@ async def test_a_target_temperature_outside_comfort_is_refused(
         await set_temperature(hass, 22)
 
     assert posted_controls(aioclient_mock) == []
+
+
+@pytest.mark.parametrize("temperature", [13.5, 28.5])
+async def test_a_target_temperature_outside_14_to_28_is_refused(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, temperature
+) -> None:
+    await setup_in_mode(hass, aioclient_mock, 2)
+    aioclient_mock.clear_requests()
+    status(aioclient_mock)
+    controls_accepted(aioclient_mock)
+
+    with pytest.raises(HomeAssistantError):
+        await set_temperature(hass, temperature)
+
+    assert posted_controls(aioclient_mock) == []
