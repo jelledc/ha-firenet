@@ -22,5 +22,12 @@
     "abort": {
       "already_configured": "Account is al geconfigureerd"
     }
+  },
+  "entity": {
+    "sensor": {
+      "room_temperature": {
+        "name": "Kamertemperatuur"
+      }
+    }
   }
 }

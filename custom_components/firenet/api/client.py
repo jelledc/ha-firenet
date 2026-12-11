@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import html
 import re
+import time
 from dataclasses import dataclass
 
 import aiohttp
 from yarl import URL
 
 from .errors import FirenetAuthError, FirenetConnectionError
+from .status import StoveStatus
 
 BASE_URL = "https://www.rika-firenet.com"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
@@ -87,3 +89,24 @@ class FirenetClient:
         for stove_id, name in _STOVE_LINK.findall(page):
             stoves.setdefault(stove_id, Stove(stove_id, html.unescape(name).strip()))
         return list(stoves.values())
+
+    async def get_status(self, stove_id: str) -> StoveStatus:
+        """Read the stove's current state."""
+        try:
+            response = await self._session.get(
+                self._base_url / "api" / "client" / stove_id / "status",
+                # Some clients saw a cache serve stale state without this.
+                params={"nocache": str(int(time.time()))},
+                allow_redirects=False,
+                timeout=REQUEST_TIMEOUT,
+            )
+            if response.status != 200:
+                raise FirenetConnectionError(
+                    f"Unexpected status response: {response.status}"
+                )
+            body = await response.json(content_type=None)
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            raise FirenetConnectionError(f"Status request failed: {err}") from err
+        if not isinstance(body, dict):
+            raise FirenetConnectionError("Status response is not a JSON object")
+        return StoveStatus.from_json(body)

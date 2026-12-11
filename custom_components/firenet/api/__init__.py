@@ -2,6 +2,7 @@
 
 from .client import BASE_URL, FirenetClient, Stove
 from .errors import FirenetAuthError, FirenetConnectionError, FirenetError
+from .status import StoveStatus, parse_temperature
 
 __all__ = [
     "BASE_URL",
@@ -10,4 +11,6 @@ __all__ = [
     "FirenetConnectionError",
     "FirenetError",
     "Stove",
+    "StoveStatus",
+    "parse_temperature",
 ]

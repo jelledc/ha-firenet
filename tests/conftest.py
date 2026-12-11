@@ -1,9 +1,18 @@
 """Shared fixtures: Home Assistant is real, only Firenet's HTTP endpoints are faked."""
 
+import copy
+import json
 from pathlib import Path
+from typing import Any
 
+import aiohttp
 import pytest
+from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+
+from custom_components.firenet.const import DOMAIN
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -15,6 +24,12 @@ EMAIL = "Owner@Example.com"
 PASSWORD = "correct horse"
 STOVE_ID = "12345678"
 STOVE_NAME = "Living room stove"
+STATUS_URL = f"{BASE_URL}/api/client/{STOVE_ID}/status"
+
+# A live /status response for a DOMO MultiAir (2023-11), from the fork's info.md:
+# https://github.com/antibill51/rika-firenet-custom-component/blob/8addc3e3accae79afc67c8b623634ea4f56a3252/info.md#L25-L173
+# Scrubbed: name and stoveID replaced with STOVE_NAME / STOVE_ID.
+STATUS_FIXTURE = "status_domo_multiair.json"
 
 
 @pytest.fixture(autouse=True)
@@ -44,9 +59,58 @@ def summary(aioclient_mock: AiohttpClientMocker, fixture: str = "summary.html") 
     )
 
 
+def status_json(
+    *,
+    controls: dict[str, Any] | None = None,
+    sensors: dict[str, Any] | None = None,
+    fixture: str = STATUS_FIXTURE,
+    **top_level: Any,
+) -> dict[str, Any]:
+    """A recorded /status body, with chosen fields overridden.
+
+    status_json(sensors={"inputRoomTemperature": "1024"}) changes one sensor
+    and keeps the rest of the recording.
+    """
+    body = copy.deepcopy(json.loads(fixture_text(fixture)))
+    body["controls"].update(controls or {})
+    body["sensors"].update(sensors or {})
+    body.update(top_level)
+    return body
+
+
+def status(
+    aioclient_mock: AiohttpClientMocker, body: dict[str, Any] | None = None
+) -> None:
+    """Firenet answers /status with `body` (default: the recorded sample)."""
+    aioclient_mock.get(STATUS_URL, json=body if body is not None else status_json())
+
+
+def status_unreachable(aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(STATUS_URL, exc=aiohttp.ClientConnectionError())
+
+
 @pytest.fixture
 def firenet(aioclient_mock: AiohttpClientMocker) -> AiohttpClientMocker:
     """An account with one stove that accepts EMAIL / PASSWORD."""
     login_accepted(aioclient_mock)
     summary(aioclient_mock)
+    status(aioclient_mock)
     return aioclient_mock
+
+
+def config_entry() -> MockConfigEntry:
+    return MockConfigEntry(
+        domain=DOMAIN,
+        title=STOVE_NAME,
+        unique_id=EMAIL.lower(),
+        data={CONF_EMAIL: EMAIL, CONF_PASSWORD: PASSWORD},
+    )
+
+
+async def setup_entry(hass: HomeAssistant) -> MockConfigEntry:
+    """Add a Firenet entry for EMAIL and set it up."""
+    entry = config_entry()
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry

@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import FirenetClient
 from .const import DOMAIN, MANUFACTURER
+from .coordinator import FirenetCoordinator
 
-type FirenetConfigEntry = ConfigEntry[FirenetClient]
+PLATFORMS = [Platform.SENSOR]
+
+type FirenetConfigEntry = ConfigEntry[FirenetCoordinator]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: FirenetConfigEntry) -> bool:
-    """Log in, find the account's stove and register it as a device."""
+    """Log in, find the account's stove, and start polling its status."""
     # Firenet authenticates with a cookie, so the client gets its own session
     # rather than Home Assistant's shared one.
     client = FirenetClient(
@@ -35,10 +38,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: FirenetConfigEntry) -> b
             name=stove.name,
         )
 
-    entry.runtime_data = client
+    # v1 supports a single stove: the account's first.
+    coordinator = FirenetCoordinator(hass, entry, client, stoves[0])
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: FirenetConfigEntry) -> bool:
     """Unload a config entry."""
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
