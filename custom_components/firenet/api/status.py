@@ -81,8 +81,8 @@ def stove_state(
     """
     if sensors.get("statusFrostStarted") is True:
         return StoveState.FROST_PROTECTION
-    main = sensors.get("statusMainState")
-    sub = sensors.get("statusSubState")
+    main = parse_int(sensors.get("statusMainState"))
+    sub = parse_int(sensors.get("statusSubState"))
     if main == 4:
         return _running_state(controls, sensors)
     if main == 1:
@@ -98,7 +98,7 @@ def _running_state(
     bake_target = parse_temperature(controls.get("bakeTemperature"))
     oven = parse_temperature(sensors.get("inputBakeTemperature"))
     if (
-        controls.get("operatingMode") != _BAKE_MODE
+        parse_int(controls.get("operatingMode")) != _BAKE_MODE
         or bake_target is None
         or oven is None
     ):

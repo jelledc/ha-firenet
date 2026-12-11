@@ -1,11 +1,22 @@
 """The stove's status, pellet consumption, runtime and error code sensors."""
 
 import pytest
-from homeassistant.const import UnitOfMass, UnitOfTime
+from homeassistant.const import STATE_UNKNOWN, UnitOfMass, UnitOfTime
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import translation
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from .conftest import login_accepted, setup_entry, status, status_json, summary
+from custom_components.firenet.const import DOMAIN
+
+from .conftest import (
+    STOVE_ID,
+    login_accepted,
+    setup_entry,
+    status,
+    status_json,
+    summary,
+)
 
 STOVE_STATUS = "sensor.living_room_stove_status"
 PELLET_CONSUMPTION = "sensor.living_room_stove_pellet_consumption"
@@ -54,6 +65,7 @@ async def test_status_shows_what_the_stove_is_doing(
         (50, 0, "split_log_check"),
         (20, 0, "split_log_mode"),
         (21, 0, "split_log_mode"),
+        ("5", "3", "big_clean"),  # numbers sent as strings
     ],
 )
 async def test_status_follows_rikas_algorithm(
@@ -169,3 +181,65 @@ async def test_running_in_bake_mode_shows_baking_or_heating_up(
     await setup_entry(hass)
 
     assert hass.states.get(STOVE_STATUS).state == shown
+
+
+@pytest.mark.parametrize(
+    "sensors",
+    [
+        {"statusMainState": 1, "statusSubState": 7},  # RIKA: "Substate Unknown"
+        {"statusMainState": 0, "statusSubState": 0},
+        {"statusMainState": 99, "statusSubState": 0},
+        {"statusMainState": None, "statusSubState": None},
+    ],
+)
+async def test_unknown_state_combination_is_unknown(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, sensors
+) -> None:
+    _firenet_with_status(aioclient_mock, status_json(sensors=sensors))
+
+    await setup_entry(hass)
+
+    assert hass.states.get(STOVE_STATUS).state == STATE_UNKNOWN
+    # The other sensors are unaffected.
+    assert hass.states.get(PELLET_CONSUMPTION).state == "4500"
+
+
+@pytest.mark.parametrize("language", ["en", "nl"])
+async def test_every_status_has_a_translated_name(
+    hass: HomeAssistant, firenet, language
+) -> None:
+    await setup_entry(hass)
+    options = hass.states.get(STOVE_STATUS).attributes["options"]
+
+    translations = await translation.async_get_translations(
+        hass, language, "entity", {DOMAIN}
+    )
+
+    prefix = f"component.{DOMAIN}.entity.sensor.status.state"
+    missing = [o for o in options if f"{prefix}.{o}" not in translations]
+    assert len(options) == 14
+    assert missing == []
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "key"),
+    [
+        (STOVE_STATUS, "status"),
+        (PELLET_CONSUMPTION, "pellet_consumption"),
+        (RUNTIME, "runtime"),
+        (ERROR_CODE, "error_code"),
+    ],
+)
+async def test_sensors_have_stable_unique_ids(
+    hass: HomeAssistant,
+    entity_registry: er.EntityRegistry,
+    firenet,
+    entity_id,
+    key,
+) -> None:
+    await setup_entry(hass)
+
+    entry = entity_registry.async_get(entity_id)
+    assert entry is not None
+    assert entry.unique_id == f"{STOVE_ID}_{key}"
+    assert entry.translation_key == key
