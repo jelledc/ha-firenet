@@ -5,3 +5,4 @@ __pycache__/
 # local dev Home Assistant
 config/*
 !config/configuration.yaml
+!config/custom_components

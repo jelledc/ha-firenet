@@ -1,0 +1,7 @@
+# Local development Home Assistant. See README.md → Development.
+default_config:
+
+logger:
+  default: info
+  logs:
+    custom_components.firenet: debug
