@@ -17,10 +17,13 @@ from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, SERVICE_TURN_O
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import translation
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
     AiohttpClientMockResponse,
 )
+
+from custom_components.firenet.const import DOMAIN
 
 from .conftest import (
     BASE_URL,
@@ -333,3 +336,29 @@ async def test_picking_a_preset_sets_the_operating_mode(
     assert posted_controls(aioclient_mock) == [
         {**fresh["controls"], "operatingMode": operating_mode}
     ]
+
+
+@pytest.mark.parametrize(
+    ("language", "labels"),
+    [
+        ("en", {"manual": "Manual", "automatic": "Automatic", "comfort": "Comfort"}),
+        (
+            "nl",
+            {"manual": "Handmatig", "automatic": "Automatisch", "comfort": "Comfort"},
+        ),
+    ],
+)
+async def test_presets_carry_firenets_labels(
+    hass: HomeAssistant, firenet, language, labels
+) -> None:
+    await setup_entry(hass)
+
+    translations = await translation.async_get_translations(
+        hass, language, "entity", {DOMAIN}
+    )
+
+    prefix = f"component.{DOMAIN}.entity.climate.climate.state_attributes.preset_mode"
+    assert {
+        preset: translations.get(f"{prefix}.state.{preset}")
+        for preset in hass.states.get(CLIMATE).attributes["preset_modes"]
+    } == labels

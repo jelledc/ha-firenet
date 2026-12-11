@@ -35,6 +35,19 @@
     }
   },
   "entity": {
+    "climate": {
+      "climate": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "manual": "Handmatig",
+              "automatic": "Automatisch",
+              "comfort": "Comfort"
+            }
+          }
+        }
+      }
+    },
     "sensor": {
       "room_temperature": {
         "name": "Kamertemperatuur"
