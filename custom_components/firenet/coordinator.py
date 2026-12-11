@@ -6,9 +6,10 @@ import logging
 from typing import TYPE_CHECKING
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import FirenetClient, FirenetError, Stove, StoveStatus
+from .api import FirenetAuthError, FirenetClient, FirenetError, Stove, StoveStatus
 from .const import DOMAIN, SCAN_INTERVAL
 
 if TYPE_CHECKING:
@@ -42,5 +43,7 @@ class FirenetCoordinator(DataUpdateCoordinator[StoveStatus]):
     async def _async_update_data(self) -> StoveStatus:
         try:
             return await self.client.get_status(self.stove.id)
+        except FirenetAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
         except FirenetError as err:
             raise UpdateFailed(f"Could not read the stove's status: {err}") from err

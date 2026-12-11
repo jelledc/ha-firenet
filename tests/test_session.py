@@ -18,6 +18,7 @@ from .conftest import (
     fixture_text,
     login_accepted,
     login_calls,
+    login_rejected,
     setup_entry,
     status,
     status_json,
@@ -115,3 +116,19 @@ async def test_polls_never_log_in_while_the_session_works(
 
     assert login_calls(aioclient_mock) == 1
     assert hass.states.get(ROOM_TEMPERATURE).state == "18.1"
+
+
+async def test_rejected_password_during_polling_starts_reauth(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    firenet,
+) -> None:
+    entry = await setup_entry(hass)
+
+    aioclient_mock.clear_requests()
+    login_rejected(aioclient_mock)
+    status_session_expired(aioclient_mock)
+    await _next_poll(hass, freezer)
+
+    assert any(entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
