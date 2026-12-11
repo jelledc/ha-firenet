@@ -30,8 +30,11 @@ def _firenet_with_status(aioclient_mock: AiohttpClientMocker, body: dict) -> Non
     status(aioclient_mock, body)
 
 
+# The coordinator schedules its next poll at int(loop time) + a random fraction
+# of a second + 30 s, so a poll lands somewhere between 29 and 31 s after the
+# last one. Ticks of 28 s ("not yet") and 31 s ("polled") are always on one side.
 async def _next_poll(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
-    freezer.tick(timedelta(seconds=30))
+    freezer.tick(timedelta(seconds=31))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
 
@@ -98,12 +101,12 @@ async def test_room_temperature_updates_every_30_seconds(
 
     aioclient_mock.clear_requests()
     status(aioclient_mock, status_json(sensors={"inputRoomTemperature": "20.4"}))
-    freezer.tick(timedelta(seconds=29))
+    freezer.tick(timedelta(seconds=28))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert hass.states.get(ROOM_TEMPERATURE).state == "18.1"
 
-    freezer.tick(timedelta(seconds=1))
+    freezer.tick(timedelta(seconds=3))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert hass.states.get(ROOM_TEMPERATURE).state == "20.4"
