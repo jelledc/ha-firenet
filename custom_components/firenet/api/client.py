@@ -1,0 +1,89 @@
+"""HTTP client for the Firenet cloud (www.rika-firenet.com)."""
+
+from __future__ import annotations
+
+import html
+import re
+from dataclasses import dataclass
+
+import aiohttp
+from yarl import URL
+
+from .errors import FirenetAuthError, FirenetConnectionError
+
+BASE_URL = "https://www.rika-firenet.com"
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
+
+# A stove link on /web/summary: <a href="/web/stove/{id}" ...>{name}</a>.
+# The neighbouring /web/edit/{id} link is deliberately not matched.
+_STOVE_LINK = re.compile(r'href="/web/stove/(\d+)"[^>]*>([^<]*)<')
+
+
+@dataclass(frozen=True)
+class Stove:
+    """A stove registered on the Firenet account."""
+
+    id: str
+    name: str
+
+
+class FirenetClient:
+    """Talks to the Firenet cloud on behalf of one account.
+
+    The session must be dedicated to this client: Firenet authenticates with a
+    `connect.sid` cookie kept in the session's cookie jar.
+    """
+
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        email: str,
+        password: str,
+        base_url: str = BASE_URL,
+    ) -> None:
+        self._session = session
+        self._email = email
+        self._password = password
+        self._base_url = URL(base_url)
+
+    async def login(self) -> None:
+        """Log in. Firenet always answers 302; the redirect target tells the outcome."""
+        try:
+            response = await self._session.post(
+                self._base_url / "web" / "login",
+                data={"email": self._email, "password": self._password},
+                allow_redirects=False,
+                timeout=REQUEST_TIMEOUT,
+            )
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise FirenetConnectionError(f"Login request failed: {err}") from err
+
+        location = URL(response.headers.get("Location", "")).path
+        if response.status == 302 and location == "/web/summary":
+            return
+        if response.status == 302 and location == "/web/login":
+            raise FirenetAuthError("Firenet rejected the email or password")
+        raise FirenetConnectionError(
+            f"Unexpected login response: {response.status} to {location!r}"
+        )
+
+    async def list_stoves(self) -> list[Stove]:
+        """List the account's stoves from the links on the summary page."""
+        try:
+            response = await self._session.get(
+                self._base_url / "web" / "summary",
+                allow_redirects=False,
+                timeout=REQUEST_TIMEOUT,
+            )
+            if response.status != 200:
+                raise FirenetConnectionError(
+                    f"Unexpected summary response: {response.status}"
+                )
+            page = await response.text()
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise FirenetConnectionError(f"Summary request failed: {err}") from err
+
+        stoves: dict[str, Stove] = {}
+        for stove_id, name in _STOVE_LINK.findall(page):
+            stoves.setdefault(stove_id, Stove(stove_id, html.unescape(name).strip()))
+        return list(stoves.values())
