@@ -401,9 +401,9 @@ To inherit history, a user would remove A's config entry *without* deleting its 
 
 ## Settled by the owner's stove
 
-Seven `/status` captures from the owner's **DOMO II** on 2026-12-11, checked against what the Firenet app showed at the time. They're kept, scrubbed, as `tests/fixtures/status_domo_ii_<operating mode>_<stove state>.json`.
+Nine `/status` captures from the owner's **DOMO II** on 2026-12-11 and 2026-12-12, checked against what the Firenet app showed at the time. They're kept, scrubbed, as `tests/fixtures/status_domo_ii_<operating mode>_<stove state>.json`.
 
-- **Stove status mapping** matches RIKA's algorithm for the states seen. Main/sub `1/3` is "standby", seen both in Comfort with the room at target and in Automatic outside the heating times. `1/0` is "off". `4/3` is "running" (Comfort, flame 422 °C). `5/1` is "clean", seen in Manual and Automatic while burning (flame 422 °C). Ignition, starting-up and burn-off states are not captured yet.
+- **Stove status mapping** matches RIKA's algorithm for the states seen. Main/sub `1/3` is "standby", seen both in Comfort with the room at target and in Automatic outside the heating times. `1/0` is "off". `4/3` is "running" (Comfort, flame 422 °C). `5/1` is "clean", seen in Manual and Automatic while burning (flame 422 °C). `2/2` is "ignition" (Comfort, flame 39 °C) and `3/1` is "starting up" (flame 95 °C, flue fan running). Oddly, `outputIgnition` was `false` in the ignition capture and `true` in the starting-up one, so the igniter isn't on for the whole ignition phase and can still be on during start-up. Don't read `outputIgnition` as "the stove is igniting". Burn-off is not captured yet.
 - **Switching off keeps the operating mode**: `onOff=false` with `operatingMode` still 0 or 1.
 - **`targetTemperature` takes whole degrees only**, seen when setting it. Every captured temperature control is a whole-degree string (`"22"`, `"17"`, `"10"`). `temperatureOffset` came as the string `"-0.5"` here.
 - **`stoveFeatures.multiAir1` / `multiAir2` don't mean fans are fitted.** The owner's DOMO II reports both as `true`, and the Firenet app shows MultiAir controls, but no fans are connected (`convectionFan*Active=false`). Don't use these flags to decide whether to offer fan controls.

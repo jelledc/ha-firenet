@@ -34,6 +34,22 @@ from .conftest import login_accepted, setup_entry, status, status_json, summary
         # Main/sub state 1/0: switched off; the mode is kept.
         ("status_domo_ii_automatic_off.json", HVACMode.OFF, "automatic", "off", "21.8"),
         ("status_domo_ii_manual_off.json", HVACMode.OFF, "manual", "off", "21.9"),
+        # Main/sub state 2/2: igniting, flame still cold (39 °C).
+        (
+            "status_domo_ii_comfort_ignition.json",
+            HVACMode.HEAT,
+            "comfort",
+            "ignition",
+            "20.5",
+        ),
+        # Main/sub state 3/1: starting up, flame at 95 °C.
+        (
+            "status_domo_ii_comfort_starting_up.json",
+            HVACMode.HEAT,
+            "comfort",
+            "starting_up",
+            "20.4",
+        ),
         # Main/sub state 4/3: burning.
         (
             "status_domo_ii_comfort_running.json",
