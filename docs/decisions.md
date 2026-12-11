@@ -1,0 +1,78 @@
+# Design decisions
+
+Outcome of the design grilling on 2026-12-11. Background facts about the Firenet cloud API are in [research/rika-firenet-cloud-api.md](research/rika-firenet-cloud-api.md).
+
+## Why and for whom
+
+- **Build our own integration** for RIKA's official Firenet cloud, rather than contributing to [antibill51's fork](https://github.com/antibill51/rika-firenet-custom-component). The goal is reliability and a cleaner design. The main improvement is logging in again whenever the session expires (on a `401`), where the existing integrations keep sending a dead cookie.
+- **Personal use, public repo.** It's installed in the owner's Home Assistant through HACS as a custom repository. HACS only installs from public GitHub repos. There's no commitment to support other people's stoves.
+- **Native Python integration**, not an MQTT bridge. A HACS install and a UI login (config flow with reauth) require it.
+- Local control through Open Firenet (ESP32) is out of scope. The owner has RIKA's official Firenet module, which only talks to the cloud.
+
+## Naming
+
+| What | Name |
+|---|---|
+| Repo | `ha-firenet` |
+| Domain | `firenet` |
+| Display name | Firenet |
+
+The domain deliberately differs from the fork's `rika_firenet`, so both can be installed at the same time (see [Switching over](#switching-over)).
+
+## v1 scope
+
+Single stove.
+
+- **Climate entity**
+  - HVAC modes: only **Off** and **Heat**, mapped to `onOff`.
+  - Presets: Firenet's own modes **Manual**, **Automatic** and **Comfort** (`operatingMode` 0/1/2), labelled in English and Dutch as the Firenet app shows them. HVAC "Auto" is not used, because in Home Assistant it means something other than Firenet's Automatic.
+  - Target temperature only in Comfort. The stove ignores it in Manual.
+- **Heating power %**: a number entity, used by Manual and Automatic.
+- **Sensors**: room temperature, stove status, consumption, runtime, error code.
+
+**Not in v1:**
+- MultiAir convection fans. The owner's stove has none.
+
+**Deferred to v2:**
+- heating schedule
+- frost protection
+- eco mode
+- binary sensors
+- diagnostics
+- command confirmation through `lastConfirmedRevision`
+
+## Architecture
+
+- **API client**: a plain package at `custom_components/firenet/api/` with no Home Assistant imports. It's the single seam between Firenet's quirks and Home Assistant, and could later be extracted to PyPI. It:
+  - uses aiohttp with its own cookie session (`async_create_clientsession`), not HA's shared session
+  - logs in again once on `401` and retries
+  - re-reads the status right before each write, to send a fresh `revision`
+  - parses stove IDs from `/web/summary` without bs4
+  - returns clean parsed values: no string temperatures, no `"1024"` sentinels, no ×10 scaling leaking out
+- **Home Assistant side**:
+  - one DataUpdateCoordinator per config entry
+  - config flow with credential validation and reauth
+  - `has_entity_name` with translation keys
+  - `PARALLEL_UPDATES = 1` on writable platforms
+- **Unique IDs**: clean `{stove_id}_{key}`. The code contains nothing about the fork.
+- **Polling**: fixed by the `SCAN_INTERVAL` constant (30 s) in `const.py`, with no user option. Request a refresh right after each write.
+
+## Development and testing
+
+- **Dev instance**: a local Home Assistant (`hass -c ./config` from the project's uv venv, with `custom_components/firenet` linked in) against the real stove. Writes from dev really change the stove. The owner's real Home Assistant only gets released versions.
+- **Tests** (pytest):
+  - API client against recorded status JSON: samples from the fork's issues plus a capture from the owner's stove
+  - Home Assistant side (config flow, coordinator, entities) with `pytest-homeassistant-custom-component` against a fake client
+  - no automated tests against the live cloud; real-stove checks happen by hand in dev
+- **Tooling**:
+  - `uv` for the venv and dependencies
+  - `ruff` for linting and formatting
+  - GitHub Actions running hassfest, HACS validation and pytest on every push
+  - no devcontainer or Docker
+
+## Switching over
+
+1. The fork keeps controlling the stove until the owner chooses to switch.
+2. Once released, both integrations run side by side in the real Home Assistant. Where an entity_id is taken, Home Assistant gives the new entity a `_2` suffix, so nothing mixes. Point automations at only one integration at a time: the `revision` lock prevents corrupted writes, but the last write wins.
+3. To switch: remove the fork, then rename the ~10 new entities to the old entity_ids. Recorded history follows the entity_id, so it continues.
+4. Update automations and cards that use entities v1 dropped, or that call `climate.set_hvac_mode` with `auto`. Mode changes are now presets.
