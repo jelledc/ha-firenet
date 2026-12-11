@@ -19,9 +19,10 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # Kept out of public listings on purpose: no topics, and no brand
-          # assets in home-assistant/brands.
-          ignore: brands topics
+          # Kept out of public listings on purpose: no topics. The brands check
+          # passes on custom_components/firenet/brand/icon.png, which ships
+          # with the integration rather than through home-assistant/brands.
+          ignore: topics
 
   tests:
     name: ruff and pytest
