@@ -22,7 +22,7 @@ from homeassistant.const import (
     SERVICE_TURN_ON,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceNotSupported
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import translation
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
@@ -440,3 +440,19 @@ async def test_setting_the_target_temperature_in_comfort_sends_it(
     assert posted_controls(aioclient_mock) == [
         {**fresh["controls"], "targetTemperature": sent}
     ]
+
+
+@pytest.mark.parametrize("operating_mode", [0, 1, 3])
+async def test_a_target_temperature_outside_comfort_is_refused(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, operating_mode
+) -> None:
+    await setup_in_mode(hass, aioclient_mock, operating_mode)
+    aioclient_mock.clear_requests()
+    status(aioclient_mock)
+    controls_accepted(aioclient_mock)
+
+    # Home Assistant refuses it: outside Comfort the feature isn't offered.
+    with pytest.raises(ServiceNotSupported):
+        await set_temperature(hass, 22)
+
+    assert posted_controls(aioclient_mock) == []
