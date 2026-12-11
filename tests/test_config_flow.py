@@ -1,5 +1,7 @@
 """Adding Firenet from Settings -> Devices & services."""
 
+import aiohttp
+import pytest
 from homeassistant import config_entries
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
@@ -7,7 +9,16 @@ from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.firenet.const import DOMAIN
 
-from .conftest import EMAIL, LOGIN_URL, PASSWORD, STOVE_NAME
+from .conftest import (
+    EMAIL,
+    LOGIN_URL,
+    PASSWORD,
+    STOVE_NAME,
+    SUMMARY_URL,
+    login_accepted,
+    login_rejected,
+    summary,
+)
 
 
 async def _start_flow(hass: HomeAssistant):
@@ -45,3 +56,76 @@ async def test_http_fake_intercepts_the_integrations_own_session(
     method, _url, data, _headers = login_calls[0]
     assert method == "POST"
     assert data == {"email": EMAIL, "password": PASSWORD}
+
+
+async def test_rejected_credentials_show_invalid_auth_and_can_be_corrected(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    login_rejected(aioclient_mock)
+    result = await _start_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EMAIL: EMAIL, CONF_PASSWORD: "wrong"}
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+
+    aioclient_mock.clear_requests()
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EMAIL: EMAIL, CONF_PASSWORD: PASSWORD}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.parametrize(
+    "firenet_down",
+    [
+        pytest.param(
+            lambda mock: mock.post(LOGIN_URL, exc=aiohttp.ClientConnectionError()),
+            id="login unreachable",
+        ),
+        pytest.param(
+            lambda mock: mock.post(LOGIN_URL, exc=TimeoutError()),
+            id="login times out",
+        ),
+        pytest.param(
+            lambda mock: mock.post(LOGIN_URL, status=503, text="Application error"),
+            id="login answers 503",
+        ),
+        pytest.param(
+            lambda mock: mock.post(
+                LOGIN_URL, status=302, headers={"Location": "/maintenance"}
+            ),
+            id="login redirects somewhere unexpected",
+        ),
+        pytest.param(
+            lambda mock: (
+                login_accepted(mock),
+                mock.get(SUMMARY_URL, exc=aiohttp.ClientConnectionError()),
+            ),
+            id="summary unreachable",
+        ),
+        pytest.param(
+            lambda mock: (
+                login_accepted(mock),
+                mock.get(SUMMARY_URL, status=302, headers={"Location": "/web/"}),
+            ),
+            id="summary redirects to the login page",
+        ),
+    ],
+)
+async def test_unreachable_or_unexpected_cloud_shows_cannot_connect(
+    hass: HomeAssistant, aioclient_mock, firenet_down
+) -> None:
+    firenet_down(aioclient_mock)
+    result = await _start_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EMAIL: EMAIL, CONF_PASSWORD: PASSWORD}
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
