@@ -62,7 +62,8 @@ class FirenetCoordinator(DataUpdateCoordinator[StoveStatus]):
     async def async_write(self, changes: ControlChanges) -> None:
         """Change the given controls, then show the stove's new state right away.
 
-        Raises HomeAssistantError if Firenet doesn't accept the change.
+        Raises HomeAssistantError if Firenet doesn't accept the change, and
+        starts reauth if it rejects the password.
         """
         async with self._write_lock:
             try:
@@ -73,6 +74,9 @@ class FirenetCoordinator(DataUpdateCoordinator[StoveStatus]):
                     translation_key="target_temperature_needs_comfort",
                 ) from err
             except FirenetError as err:
+                if isinstance(err, FirenetAuthError):
+                    # As for a poll: the stored password no longer works.
+                    self.config_entry.async_start_reauth(self.hass)
                 raise HomeAssistantError(
                     translation_domain=DOMAIN,
                     translation_key="write_failed",

@@ -14,6 +14,7 @@ from homeassistant.components.climate import (
     HVACMode,
 )
 from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN
+from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import (
     ATTR_ENTITY_ID,
     ATTR_TEMPERATURE,
@@ -38,11 +39,13 @@ from .conftest import (
     STOVE_ID,
     controls_accepted,
     login_accepted,
+    login_rejected,
     posted_controls,
     responses,
     setup_entry,
     status,
     status_json,
+    status_session_expired,
     status_unreachable,
     summary,
 )
@@ -261,6 +264,23 @@ async def test_a_write_on_an_expired_session_logs_in_again_and_lands(
     assert [str(url) for method, url, *_ in aioclient_mock.mock_calls].count(
         LOGIN_URL
     ) == 1
+
+
+async def test_a_write_whose_password_is_rejected_starts_reauth(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, firenet
+) -> None:
+    entry = await setup_entry(hass)
+    aioclient_mock.clear_requests()
+    login_rejected(aioclient_mock)
+    status_session_expired(aioclient_mock)
+    controls_accepted(aioclient_mock)
+
+    with pytest.raises(HomeAssistantError) as raised:
+        await set_hvac_mode(hass, HVACMode.OFF)
+
+    assert raised.value.translation_key == "write_failed"
+    assert posted_controls(aioclient_mock) == []
+    assert any(entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
 
 
 @pytest.mark.parametrize(
