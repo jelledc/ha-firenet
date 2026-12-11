@@ -1,6 +1,6 @@
 """Client for RIKA's Firenet cloud. No Home Assistant imports allowed here."""
 
-from .client import BASE_URL, FirenetClient, Stove
+from .client import FirenetClient, Stove
 from .controls import ControlChanges
 from .errors import (
     FirenetAuthError,
@@ -8,10 +8,9 @@ from .errors import (
     FirenetError,
     FirenetNotInComfortError,
 )
-from .status import OperatingMode, StoveState, StoveStatus, parse_temperature
+from .status import OperatingMode, StoveState, StoveStatus
 
 __all__ = [
-    "BASE_URL",
     "ControlChanges",
     "FirenetAuthError",
     "FirenetClient",
@@ -22,5 +21,4 @@ __all__ = [
     "Stove",
     "StoveState",
     "StoveStatus",
-    "parse_temperature",
 ]

@@ -135,8 +135,6 @@ class StoveStatus:
     parsed from them without changing the client.
     """
 
-    stove_id: str
-    name: str
     room_temperature: float | None
     on: bool
     operating_mode: OperatingMode | None
@@ -154,8 +152,6 @@ class StoveStatus:
         controls = body.get("controls") or {}
         sensors = body.get("sensors") or {}
         return cls(
-            stove_id=str(body.get("stoveID", "")),
-            name=str(body.get("name", "")),
             room_temperature=parse_temperature(sensors.get("inputRoomTemperature")),
             on=controls.get("onOff") is True,
             operating_mode=parse_operating_mode(controls.get("operatingMode")),
