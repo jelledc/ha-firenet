@@ -14,6 +14,7 @@ from .conftest import (
     STATUS_URL,
     STOVE_ID,
     login_accepted,
+    next_poll,
     setup_entry,
     status,
     status_json,
@@ -28,12 +29,6 @@ def _firenet_with_status(aioclient_mock: AiohttpClientMocker, body: dict) -> Non
     login_accepted(aioclient_mock)
     summary(aioclient_mock)
     status(aioclient_mock, body)
-
-
-async def _next_poll(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
-    freezer.tick(timedelta(seconds=30))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
 
 
 async def test_room_temperature_shows_the_stoves_reading(
@@ -120,12 +115,12 @@ async def test_unreachable_cloud_makes_it_unavailable_until_it_returns(
 
     aioclient_mock.clear_requests()
     status_unreachable(aioclient_mock)
-    await _next_poll(hass, freezer)
+    await next_poll(hass, freezer)
     assert hass.states.get(ROOM_TEMPERATURE).state == STATE_UNAVAILABLE
 
     aioclient_mock.clear_requests()
     status(aioclient_mock, status_json(sensors={"inputRoomTemperature": "19.6"}))
-    await _next_poll(hass, freezer)
+    await next_poll(hass, freezer)
     assert hass.states.get(ROOM_TEMPERATURE).state == "19.6"
 
 
@@ -147,6 +142,6 @@ async def test_unexpected_status_response_makes_it_unavailable(
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(STATUS_URL, **failure)
-    await _next_poll(hass, freezer)
+    await next_poll(hass, freezer)
 
     assert hass.states.get(ROOM_TEMPERATURE).state == STATE_UNAVAILABLE

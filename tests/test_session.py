@@ -19,6 +19,7 @@ from .conftest import (
     login_accepted,
     login_calls,
     login_rejected,
+    next_poll,
     setup_entry,
     status,
     status_json,
@@ -26,12 +27,6 @@ from .conftest import (
 )
 
 ROOM_TEMPERATURE = "sensor.living_room_stove_room_temperature"
-
-
-async def _next_poll(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
-    freezer.tick(timedelta(seconds=30))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
 
 
 async def test_expired_session_logs_in_once_and_the_poll_succeeds(
@@ -53,7 +48,7 @@ async def test_expired_session_logs_in_once_and_the_poll_succeeds(
     status_session_expired(
         aioclient_mock, status_json(sensors={"inputRoomTemperature": "20.4"})
     )
-    await _next_poll(hass, freezer)
+    await next_poll(hass, freezer)
 
     assert login_calls(aioclient_mock) == 1
     assert shown == ["20.4"]
@@ -70,7 +65,7 @@ async def test_session_refused_after_logging_in_again_fails_the_update(
     aioclient_mock.clear_requests()
     login_accepted(aioclient_mock)
     status_session_expired(aioclient_mock, recovers=False)
-    await _next_poll(hass, freezer)
+    await next_poll(hass, freezer)
 
     assert login_calls(aioclient_mock) == 1
     assert hass.states.get(ROOM_TEMPERATURE).state == STATE_UNAVAILABLE
@@ -112,7 +107,7 @@ async def test_polls_never_log_in_while_the_session_works(
     freezer.tick(timedelta(days=15))  # past the cookie's 14-day Expires
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    await _next_poll(hass, freezer)
+    await next_poll(hass, freezer)
 
     assert login_calls(aioclient_mock) == 1
     assert hass.states.get(ROOM_TEMPERATURE).state == "18.1"
@@ -129,6 +124,6 @@ async def test_rejected_password_during_polling_starts_reauth(
     aioclient_mock.clear_requests()
     login_rejected(aioclient_mock)
     status_session_expired(aioclient_mock)
-    await _next_poll(hass, freezer)
+    await next_poll(hass, freezer)
 
     assert any(entry.async_get_active_flows(hass, {SOURCE_REAUTH}))

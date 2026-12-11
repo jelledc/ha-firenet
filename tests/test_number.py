@@ -1,7 +1,5 @@
 """Heating power: the % Manual and Automatic burn at."""
 
-from datetime import timedelta
-
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.number import ATTR_VALUE, SERVICE_SET_VALUE
@@ -11,7 +9,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import translation
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
@@ -21,6 +18,7 @@ from custom_components.firenet.const import DOMAIN
 from .conftest import (
     STOVE_ID,
     controls_accepted,
+    next_poll,
     posted_controls,
     setup_entry,
     status,
@@ -64,9 +62,7 @@ async def test_heating_power_changed_in_the_app_shows_on_the_next_poll(
     status(aioclient_mock, status_json(controls={"heatingPower": "80"}))
 
     # Home Assistant schedules the poll 29-31 s out (whole second + jitter).
-    freezer.tick(timedelta(seconds=31))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
+    await next_poll(hass, freezer)
 
     assert hass.states.get(HEATING_POWER).state == "80"
 
