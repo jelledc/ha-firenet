@@ -20,6 +20,8 @@ CLIMATE = ClimateEntityDescription(key="climate", name=None, translation_key="cl
 # Firenet's operating modes, by `operatingMode` value.
 PRESETS = {0: "manual", 1: "automatic", 2: "comfort"}
 OPERATING_MODES = {preset: mode for mode, preset in PRESETS.items()}
+# The only mode in which the stove regulates to `targetTemperature`.
+COMFORT = 2
 
 
 async def async_setup_entry(
@@ -35,12 +37,26 @@ class FirenetClimate(FirenetEntity, ClimateEntity):
 
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
     _attr_preset_modes = list(PRESETS.values())
-    _attr_supported_features = (
-        ClimateEntityFeature.TURN_ON
-        | ClimateEntityFeature.TURN_OFF
-        | ClimateEntityFeature.PRESET_MODE
-    )
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_min_temp = 14
+    _attr_max_temp = 28
+    _attr_target_temperature_step = 0.5
+
+    @property
+    def supported_features(self) -> ClimateEntityFeature:
+        """The target temperature only in Comfort: the stove ignores it otherwise."""
+        features = (
+            ClimateEntityFeature.TURN_ON
+            | ClimateEntityFeature.TURN_OFF
+            | ClimateEntityFeature.PRESET_MODE
+        )
+        if self.coordinator.data.operating_mode == COMFORT:
+            features |= ClimateEntityFeature.TARGET_TEMPERATURE
+        return features
+
+    @property
+    def target_temperature(self) -> float | None:
+        return self.coordinator.data.target_temperature
 
     @property
     def current_temperature(self) -> float | None:

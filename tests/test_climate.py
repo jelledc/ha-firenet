@@ -10,6 +10,7 @@ from homeassistant.components.climate import (
     ATTR_PRESET_MODE,
     SERVICE_SET_HVAC_MODE,
     SERVICE_SET_PRESET_MODE,
+    ClimateEntityFeature,
     HVACMode,
 )
 from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN
@@ -362,3 +363,45 @@ async def test_presets_carry_firenets_labels(
         preset: translations.get(f"{prefix}.state.{preset}")
         for preset in hass.states.get(CLIMATE).attributes["preset_modes"]
     } == labels
+
+
+async def setup_in_mode(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, operating_mode: int
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(
+        aioclient_mock,
+        status_json(
+            controls={"operatingMode": operating_mode, "targetTemperature": "21"}
+        ),
+    )
+    await setup_entry(hass)
+
+
+async def test_comfort_offers_the_target_temperature(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    await setup_in_mode(hass, aioclient_mock, 2)
+
+    state = hass.states.get(CLIMATE)
+    assert state.attributes["supported_features"] & (
+        ClimateEntityFeature.TARGET_TEMPERATURE
+    )
+    assert state.attributes["temperature"] == 21.0
+    assert state.attributes["min_temp"] == 14
+    assert state.attributes["max_temp"] == 28
+    assert state.attributes["target_temp_step"] == 0.5
+
+
+@pytest.mark.parametrize("operating_mode", [0, 1, 3])
+async def test_other_modes_offer_no_target_temperature(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, operating_mode
+) -> None:
+    await setup_in_mode(hass, aioclient_mock, operating_mode)
+
+    state = hass.states.get(CLIMATE)
+    assert not state.attributes["supported_features"] & (
+        ClimateEntityFeature.TARGET_TEMPERATURE
+    )
+    assert "temperature" not in state.attributes
