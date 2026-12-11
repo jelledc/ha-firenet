@@ -167,7 +167,9 @@ async def test_same_account_twice_is_refused(hass: HomeAssistant, firenet) -> No
 
 
 def test_every_config_flow_message_is_translated_in_english_and_dutch() -> None:
-    translations = Path(__file__).parent.parent / "custom_components/firenet/translations"
+    translations = (
+        Path(__file__).parent.parent / "custom_components" / "firenet" / "translations"
+    )
     english = json.loads((translations / "en.json").read_text())["config"]
     dutch = json.loads((translations / "nl.json").read_text())["config"]
 
@@ -177,4 +179,5 @@ def test_every_config_flow_message_is_translated_in_english_and_dutch() -> None:
     }.items():
         assert keys <= english[section].keys()
         assert keys <= dutch[section].keys()
-    assert english["step"]["user"]["data"].keys() == dutch["step"]["user"]["data"].keys()
+    english_fields = english["step"]["user"]["data"].keys()
+    assert english_fields == dutch["step"]["user"]["data"].keys()
