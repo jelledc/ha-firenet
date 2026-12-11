@@ -11,7 +11,7 @@ from homeassistant.components.climate import (
     HVACMode,
 )
 from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN
-from homeassistant.const import ATTR_ENTITY_ID
+from homeassistant.const import ATTR_ENTITY_ID, SERVICE_TURN_OFF, SERVICE_TURN_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
@@ -230,3 +230,21 @@ async def test_writes_are_sent_one_at_a_time(
     await turn_on
 
     assert [c["onOff"] for c in posted_controls(aioclient_mock)] == [False, True]
+
+
+@pytest.mark.parametrize(
+    ("service", "on_off"), [(SERVICE_TURN_OFF, False), (SERVICE_TURN_ON, True)]
+)
+async def test_turn_on_and_off_switch_the_stove(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, firenet, service, on_off
+) -> None:
+    await setup_entry(hass)
+    aioclient_mock.clear_requests()
+    status(aioclient_mock)
+    controls_accepted(aioclient_mock)
+
+    await hass.services.async_call(
+        CLIMATE_DOMAIN, service, {ATTR_ENTITY_ID: CLIMATE}, blocking=True
+    )
+
+    assert [c["onOff"] for c in posted_controls(aioclient_mock)] == [on_off]
