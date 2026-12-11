@@ -10,9 +10,18 @@ from homeassistant.components.climate import (
 from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from .conftest import BASE_URL, STOVE_ID, setup_entry, status, status_json
+from .conftest import (
+    BASE_URL,
+    STOVE_ID,
+    login_accepted,
+    setup_entry,
+    status,
+    status_json,
+    summary,
+)
 
 CLIMATE = "climate.living_room_stove"
 CONTROLS_URL = f"{BASE_URL}/api/client/{STOVE_ID}/controls"
@@ -32,6 +41,46 @@ def posted_controls(aioclient_mock: AiohttpClientMocker) -> list[dict[str, Any]]
     ]
 
 
+async def set_hvac_mode(hass: HomeAssistant, mode: HVACMode) -> None:
+    await hass.services.async_call(
+        CLIMATE_DOMAIN,
+        SERVICE_SET_HVAC_MODE,
+        {ATTR_ENTITY_ID: CLIMATE, ATTR_HVAC_MODE: mode},
+        blocking=True,
+    )
+
+
+async def test_thermostat_shows_heat_and_the_room_temperature(
+    hass: HomeAssistant, firenet
+) -> None:
+    await setup_entry(hass)
+
+    state = hass.states.get(CLIMATE)
+    assert state.state == HVACMode.HEAT
+    assert state.attributes["hvac_modes"] == [HVACMode.OFF, HVACMode.HEAT]
+    assert state.attributes["current_temperature"] == 18.1
+
+
+async def test_thermostat_is_off_when_the_stove_is_off(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(aioclient_mock, status_json(controls={"onOff": False}))
+
+    await setup_entry(hass)
+
+    assert hass.states.get(CLIMATE).state == HVACMode.OFF
+
+
+async def test_thermostat_has_a_stable_unique_id(
+    hass: HomeAssistant, entity_registry: er.EntityRegistry, firenet
+) -> None:
+    await setup_entry(hass)
+
+    assert entity_registry.async_get(CLIMATE).unique_id == f"{STOVE_ID}_climate"
+
+
 async def test_turning_off_posts_fresh_controls_with_only_on_off_changed(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, firenet
 ) -> None:
@@ -42,11 +91,24 @@ async def test_turning_off_posts_fresh_controls_with_only_on_off_changed(
     status(aioclient_mock, fresh)
     controls_accepted(aioclient_mock)
 
-    await hass.services.async_call(
-        CLIMATE_DOMAIN,
-        SERVICE_SET_HVAC_MODE,
-        {ATTR_ENTITY_ID: CLIMATE, ATTR_HVAC_MODE: HVACMode.OFF},
-        blocking=True,
-    )
+    await set_hvac_mode(hass, HVACMode.OFF)
 
     assert posted_controls(aioclient_mock) == [{**fresh["controls"], "onOff": False}]
+
+
+async def test_heat_turns_the_stove_on_and_shows_it_without_waiting_for_a_poll(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(aioclient_mock, status_json(controls={"onOff": False}))
+    await setup_entry(hass)
+    assert hass.states.get(CLIMATE).state == HVACMode.OFF
+    aioclient_mock.clear_requests()
+    status(aioclient_mock, status_json(controls={"onOff": True}))
+    controls_accepted(aioclient_mock)
+
+    await set_hvac_mode(hass, HVACMode.HEAT)
+
+    assert [c["onOff"] for c in posted_controls(aioclient_mock)] == [True]
+    assert hass.states.get(CLIMATE).state == HVACMode.HEAT
