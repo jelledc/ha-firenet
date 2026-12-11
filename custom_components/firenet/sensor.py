@@ -20,6 +20,9 @@ from . import FirenetConfigEntry
 from .api import StoveState, StoveStatus
 from .entity import FirenetEntity
 
+# Read-only: the coordinator does all the polling.
+PARALLEL_UPDATES = 0
+
 
 @dataclass(frozen=True, kw_only=True)
 class FirenetSensorEntityDescription(SensorEntityDescription):

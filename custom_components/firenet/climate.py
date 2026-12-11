@@ -17,6 +17,9 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import FirenetConfigEntry
 from .entity import FirenetEntity
 
+# Writes go one at a time: each sends the whole controls object back.
+PARALLEL_UPDATES = 1
+
 CLIMATE = ClimateEntityDescription(key="climate", name=None, translation_key="climate")
 
 # Firenet's operating modes, by `operatingMode` value.
