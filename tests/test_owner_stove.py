@@ -58,6 +58,14 @@ from .conftest import login_accepted, setup_entry, status, status_json, summary
             "running",
             "21.4",
         ),
+        # Main/sub state 6/1: burning off, the room above target (flame 327 °C).
+        (
+            "status_domo_ii_comfort_burn_off.json",
+            HVACMode.HEAT,
+            "comfort",
+            "burn_off",
+            "23.0",
+        ),
         # Main/sub state 5/1: the periodic clean while burning.
         (
             "status_domo_ii_automatic_clean.json",
