@@ -110,14 +110,14 @@ The stove ID and name come from `/web/summary`, not from `/status` (`api/client.
 | `parameterIgnitionCount` | 177 → 183, rises with each ignition | Ignition counter [inferred from the name and the rise between captures]; not on RIKA's page | **Maybe**: diagnostic, disabled by default, `total_increasing`, no unit. |
 | `parameterOnOffCycleCount` | constant `3` | Shown on RIKA's page (L57); its label is in the HTML [unverified]. It stayed 3 while `onOff` was switched off and on between captures (`status_domo_ii_manual_off.json` → `status_domo_ii_comfort_running.json`), so it doesn't count those on/off switches [confirmed in Fx] | **Skip** until its meaning is known. |
 | `parameterKgTillCleaning` | constant `1500` | Service interval in kg [inferred from the sum above] | **Skip** as an entity; maybe an attribute of `pellets_until_service`. |
-| `parameterServiceCountdownKg` | equals `parameterFeedRateTotal` here | Kg burned since the last service [inferred]. Equal to the lifetime total, so this stove has not been serviced since new | **Skip**: redundant with `pellets_until_service`. |
+| `parameterServiceCountdownKg` | equals `parameterFeedRateTotal` here | Kg burned since the last service: it counted up with `parameterFeedRateTotal` during a live burn while `parameterFeedRateService` counted down ([§4](#4-a-live-burn)) [confirmed live]. Equal to the lifetime total, so this stove has not been serviced since new | **Skip**: redundant with `pellets_until_service`. |
 | `parameterServiceCountdownTime`, `statusService` | constant `0` | Unknown [unverified] | **Skip.** |
 | `parameterVersionMainBoard` | constant `230` | Main-board firmware; RIKA's page shows it (L50); A formats 230 as "2.30" ([A `core.py#L1537-L1549`](https://github.com/antibill51/rika-firenet-custom-component/blob/8addc3e3accae79afc67c8b623634ea4f56a3252/custom_components/rika_firenet/core.py#L1525-L1549)) | **DeviceInfo `sw_version`.** |
 | `parameterVersionTFT`, `…WiFi`, `…BootLoader`, `…Sub` | constant | Other firmware versions; RIKA's page shows TFT (L51) and uses WiFi + WiFiSub for a firmware warning (L58-L59) | **Diagnostics download**; optionally `hw_version` for the TFT version. |
 | `outputIgnition` | `true` only in `status_domo_ii_comfort_starting_up.json` | Igniter on. Shown on RIKA's page (L48). It doesn't cover the whole ignition phase ([rika-firenet-cloud-api.md, Settled by the owner's stove](rika-firenet-cloud-api.md#settled-by-the-owners-stove)) | **Skip.** The `status` sensor says it better. |
 | `inputPressureSwitch` | `true` exactly when the flue fan runs | Safety pressure switch [inferred from Fx] | **Skip.** |
 | `inputPressureSensor` | 0–1 idle, 16 running, 34 starting up | Flue pressure, unit unknown [unverified] | **Skip** (diagnostics download). |
-| `parameterPressureSensorOffset` | 0 idle, 126 running, 354 starting up | Varies with the fan, so it is **not** a fixed installer offset as the name and [rika-firenet-cloud-api.md §3](rika-firenet-cloud-api.md#sensors) suggest [confirmed in Fx; meaning unverified] | **Skip.** |
+| `parameterPressureSensorOffset` | 0 idle, 126 running, 354 starting up | Moves with the flue fan while running, 0 while cleaning and negative in burn-off ([§4](#4-a-live-burn)), so it is **not** a fixed installer offset as the name and [rika-firenet-cloud-api.md §3](rika-firenet-cloud-api.md#sensors) suggest [confirmed in Fx and live; meaning unverified] | **Skip.** |
 | `inputCurrentStage`, `inputTargetStagePID`, `inputCurrentStagePID` | 51 (ignition, starting up), 53 (off, standby), 63 (running, clean); all three always equal | Internal stage / PID values [unverified] | **Skip.** |
 | `inputDoor`, `inputCover`, `inputGridContact` | constant `true`, also while running | `true` = closed / OK per A's naming only ([A `core.py#L1561-L1580`](https://github.com/antibill51/rika-firenet-custom-component/blob/8addc3e3accae79afc67c8b623634ea4f56a3252/custom_components/rika_firenet/core.py#L1561-L1587)) [polarity unverified]; not on RIKA's page | **Not yet.** Door open and pellet lid open would make good `binary_sensor`s (device_class `door` / `opening`), but a capture with the door or lid open must confirm the polarity first. |
 | `inputExternalRequest` | constant `true`, even with the stove off | External thermostat contact. RIKA's page shows it (L43) | **Skip.** No external thermostat here, and `true` while off shows it means nothing on this stove (probably a bridged contact) [inferred]. |
@@ -152,10 +152,44 @@ In suggested build order. Keys follow the existing `{stove_id}_{key}` scheme (`e
 
 Not recommended for this stove: anything MultiAir, bake, air flaps, insertion motor, log runtime, eco mode, `RoomPowerRequest`, `inputExternalRequest`, `debug*`, `parameterDebug*`. Gate them on `stoveFeatures` / `parameterEcoModePossible` if the integration ever supports other stoves.
 
+## 4. A live burn
+
+The captures are snapshots. To see how the fields move, a throwaway prototype exposed every `/status` field as a sensor and logged each change between polls: branch [`prototype/all-fields`](https://github.com/jelledc/ha-firenet/tree/prototype/all-fields), commit [`fd2c957`](https://github.com/jelledc/ha-firenet/commit/fd2c957007dfd15fa58b23b020f4eeb8cfa88210). It ran in the dev Home Assistant against the owner's DOMO II on 2026-12-12 from 01:13 to 03:27, polling every 30 s, and logged 121 changes. The stove was already running in Comfort when it started. Everything below is [confirmed live] for that burn unless marked otherwise.
+
+**Two refresh rates.** The fields arrive at two speeds [confirmed live, on both days]:
+
+- **Fast:** `statusMainState`, `statusSubState` and `inputRoomTemperature` changed whenever the stove did. Room temperature moved every 1–3 minutes as the room warmed.
+- **Slow, in one batch:** `inputCurrentStage` (always equal to `inputTargetStagePID` and `inputCurrentStagePID`), `outputIDFan` and `outputIDFanTarget`, `outputDischargeMotor`, `outputDischargeCurrent`, `inputFlameTemperature`, `inputPressureSensor` and `parameterPressureSensorOffset` changed together, in the same poll, about every 10 minutes, and `inputBoardTemperature` and `statusWifiStrength` only ever changed in those polls: 01:15:27, 01:24:58, 01:34:57 and 01:44:57 on 2026-12-12, and 12:18:15 and 12:28:15 on 2026-12-14. Two extra batches came right after a state change (01:53:59, 01:56:28).
+
+So the slow fields are a snapshot up to ~10 minutes old, and a step between two snapshots is not necessarily one power step by the stove [inferred]. The batches on 2026-12-12:
+
+| Batch | State when it arrived (main/sub) | Stage | Flue fan | Feed | Flame °C | Pressure | Pressure offset |
+|---|---|---|---|---|---|---|---|
+| 01:15 | running (4/3) | 87 | 1892 | 619 | 627 | 22 | 383 |
+| 01:25 | running | 80 | 1808 | 570 | 629 | 20 | 349 |
+| 01:35 | running | 75 | 1730 | 535 | 604 | 19 | 309 |
+| 01:45 | running | 67 | 1608 | 479 | 579 | 17 | 242 |
+| 01:54 | running (4/2), one poll after clean (5/1, 01:53–01:54) ended | 62 | 2501 | 255 | 540 | 36 | 0 |
+| 01:56 | running (4/3) | 63 | 1511 | 451 | 573 | 16 | 182 |
+| 02:26 | burn-off (6/1) | 53 | 1499 | 0 | 327 | 18 | −694 |
+
+- **`parameterPressureSensorOffset`** moves with the flue fan from batch to batch while running, but isn't a function of fan speed alone: 0 in the 2501 batch and −694 in burn-off at nearly the speed that gave 182. Its meaning is still [unverified]. A published sample from another stove, a DOMO MultiAir on firmware 2.29, shows `0` while starting up with the fan at 1400 ([A `info.md`](https://github.com/antibill51/rika-firenet-custom-component/blob/8addc3e3accae79afc67c8b623634ea4f56a3252/info.md)), so it may also differ by model or firmware.
+- **`inputFlameTemperature`** stayed between 540 and 629 °C while running, higher than any capture (422). It's still the most informative value to add, but it can be up to ~10 minutes old.
+- **Cleaning** (5/1) lasted about a minute inside the burn, then the stove went back to running. The batch right after it had the flue fan at 2501, the feed reduced to 255 and the flame still at 540 °C, so the fire doesn't go out [inferred: the batch arrived after the state had already changed back].
+- **Burn-off** (6/1) arrived together with a batch showing the feed stopped (`outputDischargeMotor` and `outputDischargeCurrent` 0). No capture has it yet.
+- **`statusSubState`** flipped from 3 to 2 and back five times while running, each time for 30–60 s, with nothing else changing. The status algorithm ignores the sub-state in state 4, so this doesn't affect the `status` sensor. What 2 means there is [unverified].
+- **Service counters:** in the 01:35 batch `parameterFeedRateTotal` and `parameterServiceCountdownKg` both went 425 → 426 while `parameterFeedRateService` went 1075 → 1074, keeping the sum at 1500. `parameterRuntimePellets` went 429 → 430 at 01:54.
+- **Never changed:** `lastSeenMinutes` stayed `0` the whole time, `statusError` and `statusWarning` stayed `0`, and `inputDoor` and `inputCover` stayed `true`.
+- **Two silences.** From 01:57 to 02:26 nothing changed at all, not even room temperature, which had been moving every few minutes. At 02:26 room temperature jumped 22.0 → 22.9 °C together with the burn-off state and a batch, so the stove had been out of touch for about half an hour. After 02:27 nothing changed again until the prototype stopped at 03:27, with flame temperature at 327 °C in burn-off. `lastSeenMinutes` read `0` through both. So the cloud can serve values up to half an hour old while reporting the stove as just seen [inferred from both silences; the stove's own display wasn't checked]. If that holds, `lastSeenMinutes` alone can't tell when data is stale, which matters for recommendation 2.
+
+A second run on 2026-12-14 tried the pellet lid: it was opened and closed again within one poll, and no field changed. Opening it longer while burning wasn't wanted, so polarity is still open.
+
 ## Open questions
 
 1. **Labels and ranges in RIKA's stove page HTML.** The labels for `parameterOnOffCycleCount`, `outputDischargeMotor` and `outputIDFan`, and the frost-temperature slider bounds, are in `/web/stove/{id}`, which needs a login. One authenticated look (or the owner reading the Firenet app's info screen) would settle their meaning and units.
-2. **Door / lid / grate polarity.** Capture `/status` with the door open and with the pellet lid open before exposing `inputDoor` / `inputCover`.
+2. **Door / lid / grate polarity.** Both read `true` with door and lid closed, during captures and the live burn. Open each for about two minutes (at least three polls) while the stove is off or in standby, before exposing `inputDoor` / `inputCover`.
 3. **What `statusWarning` values this stove produces**, e.g. with the lid open or the tank empty. A capture during a warning would show what the `problem` sensor will report.
 4. **`temperatureOffset` writability.** RIKA's web page doesn't write it. Test a write before making it a `number`.
 5. **`parameterOnOffCycleCount`** didn't move when the stove was switched off and on between captures. What does it count?
+6. **Stale data and what follows burn-off.** The live data went silent twice with `lastSeenMinutes` at 0, the second time in burn-off ([§4](#4-a-live-burn)). Watching a burn through to off or standby, and comparing the stove's own display with Firenet during a silence, would show the state after burn-off and whether `lastSeenMinutes` can be trusted.
+7. **States never seen on this stove:** standby 1/1, external request 1/2, big clean (5/3, 5/4), frost protection, and any non-zero `statusError` or `statusWarning`. Burn-off and running with sub-state 2 have been seen live but have no capture.
