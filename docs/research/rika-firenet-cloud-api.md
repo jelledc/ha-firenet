@@ -177,7 +177,7 @@ Booleans and numbers are native JSON. The temperatures are strings even though t
 | `inputCurrentStage`, `inputTargetStagePID`, `inputCurrentStagePID` | int | Internal power stage / PID values | |
 | `parameterFeedRateTotal` | int kg | Total pellets burned (lifetime) | [F `core.py#L271-L272`][f-getters]; A uses `TOTAL_INCREASING` ([A `sensor.py#L22-L29`][a-sensor]) |
 | `parameterFeedRateService` | int kg | **Countdown** of kg until next service. A labels it "pellets before service". See the note below | [A `core.py#L1360-L1368`][a-service] |
-| `parameterServiceCountdownKg` | int kg | Despite the name, **kg burned since last service** [inferred, see note] | |
+| `parameterServiceCountdownKg` | int kg | Despite the name, **kg burned since last service** [confirmed live, see note] | |
 | `parameterKgTillCleaning` | int kg | Service interval, kg | |
 | `parameterServiceCountdownTime` | int | Time-based service countdown (0 in samples) | |
 | `parameterRuntimePellets` | int **hours** | Pellet operating hours | [F `sensor.py`][f-sensor]; A unit `HOURS` |
@@ -191,7 +191,7 @@ Booleans and numbers are native JSON. The temperatures are strings even though t
 | `parameterPressureSensorOffset` | int | **Not** a fixed setting: on the owner's stove it moves with the flue fan while running, is 0 after cleaning and negative in burn-off. Meaning unknown | [unexposed-fixture-data.md §4](unexposed-fixture-data.md#4-a-live-burn) |
 | `parameterDebug0..4` | int | Unknown | |
 
-**Service-counter note [inferred]:** two samples from the same REVO II about two hours apart ([A #33][a33]: the issue body log at revision `1762968851`, the comment JSON at `1762976686`) show `parameterFeedRateTotal` 12651 → 12653 (+2 kg), `parameterFeedRateService` 110 → 108 (−2), `parameterServiceCountdownKg` 590 → 592 (+2). In both, `FeedRateService + ServiceCountdownKg = parameterKgTillCleaning` (700). The DOMO sample gives 978 + 22 = 1000 = `KgTillCleaning`. So `parameterFeedRateService` counts **down** and is the value to show as "kg until service". The field names look swapped.
+**Service-counter note [inferred]:** two samples from the same REVO II about two hours apart ([A #33][a33]: the issue body log at revision `1762968851`, the comment JSON at `1762976686`) show `parameterFeedRateTotal` 12651 → 12653 (+2 kg), `parameterFeedRateService` 110 → 108 (−2), `parameterServiceCountdownKg` 590 → 592 (+2). In both, `FeedRateService + ServiceCountdownKg = parameterKgTillCleaning` (700). The DOMO sample gives 978 + 22 = 1000 = `KgTillCleaning`. So `parameterFeedRateService` counts **down** and is the value to show as "kg until service". The field names look swapped. The owner's DOMO II confirms it live: during one burn `parameterFeedRateTotal` and `parameterServiceCountdownKg` both went 425 → 426 in the same poll as `parameterFeedRateService` went 1075 → 1074, with `KgTillCleaning` 1500 ([unexposed-fixture-data.md §4](unexposed-fixture-data.md#4-a-live-burn)).
 
 **`statusMainState` / `statusSubState`** come from RIKA's own web-page algorithm, which RS quotes verbatim in a comment ([RS `lib.rs#L366-L405`][rs-lib-status]). F's `get_status` matches it ([F `core.py#L473-L516`][f-status]).
 
