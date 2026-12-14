@@ -8,6 +8,7 @@ from homeassistant.components.climate import (
     ClimateEntity,
     ClimateEntityDescription,
     ClimateEntityFeature,
+    HVACAction,
     HVACMode,
 )
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
@@ -15,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import FirenetConfigEntry
-from .api import ControlChanges, OperatingMode
+from .api import ControlChanges, OperatingMode, StoveState
 from .entity import FirenetEntity
 
 # Writes go one at a time: each sends the whole controls object back.
@@ -73,6 +74,17 @@ class FirenetClimate(FirenetEntity, ClimateEntity):
     @property
     def hvac_mode(self) -> HVACMode:
         return HVACMode.HEAT if self.coordinator.data.on else HVACMode.OFF
+
+    @property
+    def hvac_action(self) -> HVACAction:
+        """Heating only while the stove is burning, so the graph shades the fire."""
+        status = self.coordinator.data
+        switched_off = not (status.on or status.frost_protection_running)
+        if switched_off or status.phase == StoveState.OFF:
+            return HVACAction.OFF
+        if status.phase is not None and status.phase.burning:
+            return HVACAction.HEATING
+        return HVACAction.IDLE
 
     @property
     def preset_mode(self) -> str | None:

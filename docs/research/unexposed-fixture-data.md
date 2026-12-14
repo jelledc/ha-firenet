@@ -49,21 +49,21 @@ RJS outranks the others: it is RIKA's own client for this API. The public bundle
 
 | Fixture field | Used as | Code |
 |---|---|---|
-| `sensors.inputRoomTemperature` | sensor `room_temperature`; climate current temperature | `custom_components/firenet/api/status.py:156`, `sensor.py:35-42`, `climate.py:70-71` |
-| `controls.onOff` | climate HVAC mode Heat/Off | `status.py:157`, `climate.py:73-75` |
-| `controls.operatingMode` | climate presets; target temperature only in Comfort | `status.py:158`, `climate.py:53-81` |
-| `controls.targetTemperature` | climate target | `status.py:159`, `climate.py:65-67` |
-| `controls.heatingPower` | number `heating_power` | `status.py:164`, `number.py:22-30` |
-| `controls.setBackTemperature` | number `setback_temperature` | `status.py:165`, `number.py:32-41` |
-| `sensors.statusMainState`, `statusSubState`, `statusFrostStarted`; `controls.bakeTemperature`, `sensors.inputBakeTemperature` | sensor `status` (enum) | `status.py:93-126`, `sensor.py:43-49` |
-| `sensors.parameterFeedRateTotal` | sensor `pellet_consumption` | `status.py:161`, `sensor.py:50-57` |
-| `sensors.parameterRuntimePellets` | sensor `runtime` | `status.py:162`, `sensor.py:58-65` |
-| `sensors.statusError` | sensor `error_code` | `status.py:163`, `sensor.py:66-70` |
+| `sensors.inputRoomTemperature` | sensor `room_temperature`; climate current temperature | `custom_components/firenet/api/status.py:183`, `sensor.py:35-42`, `climate.py:71-72` |
+| `controls.onOff` | climate HVAC mode Heat/Off | `status.py:184`, `climate.py:74-76` |
+| `controls.operatingMode` | climate presets; target temperature only in Comfort | `status.py:185`, `climate.py:54-93` |
+| `controls.targetTemperature` | climate target | `status.py:186`, `climate.py:66-68` |
+| `controls.heatingPower` | number `heating_power` | `status.py:192`, `number.py:22-30` |
+| `controls.setBackTemperature` | number `setback_temperature` | `status.py:193`, `number.py:32-41` |
+| `sensors.statusMainState`, `statusSubState`, `statusFrostStarted`; `controls.bakeTemperature`, `sensors.inputBakeTemperature` | sensor `status` (enum); climate HVAC action | `status.py:113-149`, `status.py:181`, `status.py:199-203`, `sensor.py:43-49`, `climate.py:78-87` |
+| `sensors.parameterFeedRateTotal` | sensor `pellet_consumption` | `status.py:189`, `sensor.py:50-57` |
+| `sensors.parameterRuntimePellets` | sensor `runtime` | `status.py:190`, `sensor.py:58-65` |
+| `sensors.statusError` | sensor `error_code` | `status.py:191`, `sensor.py:66-70` |
 | `controls.revision` and every other control | sent back unchanged on each write | `api/client.py:178-189` |
 
 The stove ID and name come from `/web/summary`, not from `/status` (`api/client.py:139-140`). The device has only a manufacturer and a name (`entity.py:25-29`): no model, firmware or link.
 
-**Everything else is "kept but not exposed":** `StoveStatus` keeps the raw `controls` and `sensors` so new fields can be parsed without changing the client (`status.py:132-136`). `lastSeenMinutes`, `lastConfirmedRevision`, `stoveType` and `stoveFeatures` are top-level and are **not** kept (`status.py:152-168`). Exposing them means adding them to `StoveStatus`.
+**Everything else is "kept but not exposed":** `StoveStatus` keeps the raw `controls` and `sensors` so new fields can be parsed without changing the client (`status.py:156-160`). `lastSeenMinutes`, `lastConfirmedRevision`, `stoveType` and `stoveFeatures` are top-level and are **not** kept (`status.py:177-196`). Exposing them means adding them to `StoveStatus`.
 
 ## 2. Every other field in the captures
 
