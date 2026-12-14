@@ -187,7 +187,8 @@ Booleans and numbers are native JSON. The temperatures are strings even though t
 | `parameterVersionMainBoard`, `…TFT`, `…WiFi` (+ `BootLoader`, `Sub`) | int | Firmware; `228` → `"2.28"` | [A `core.py#L1537-L1549`][a-fw] |
 | `parameterStoveTypeNumber`, `parameterFabricationNumber`, `parameterLanguageNumber` | int | Model code, fab no., UI language | |
 | `parameterEcoModePossible` | bool | Eco mode available | |
-| `parameterFlameSensorOffset`, `parameterPressureSensorOffset`, `parameterSpiralMotorsTuning`, `parameterIDFanTuning`, `parameterCleanIntervalBig` | int | Installer tuning values | |
+| `parameterFlameSensorOffset`, `parameterSpiralMotorsTuning`, `parameterIDFanTuning`, `parameterCleanIntervalBig` | int | Installer tuning values [inferred from the names; constant in the owner's captures and live burn] | |
+| `parameterPressureSensorOffset` | int | **Not** a fixed setting: on the owner's stove it moves with the flue fan while running, is 0 after cleaning and negative in burn-off. Meaning unknown | [unexposed-fixture-data.md §4](unexposed-fixture-data.md#4-a-live-burn) |
 | `parameterDebug0..4` | int | Unknown | |
 
 **Service-counter note [inferred]:** two samples from the same REVO II about two hours apart ([A #33][a33]: the issue body log at revision `1762968851`, the comment JSON at `1762976686`) show `parameterFeedRateTotal` 12651 → 12653 (+2 kg), `parameterFeedRateService` 110 → 108 (−2), `parameterServiceCountdownKg` 590 → 592 (+2). In both, `FeedRateService + ServiceCountdownKg = parameterKgTillCleaning` (700). The DOMO sample gives 978 + 22 = 1000 = `KgTillCleaning`. So `parameterFeedRateService` counts **down** and is the value to show as "kg until service". The field names look swapped.
