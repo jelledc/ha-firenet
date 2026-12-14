@@ -497,12 +497,15 @@ async def test_a_target_temperature_outside_14_to_28_is_refused(
     assert posted_controls(aioclient_mock) == []
 
 
-async def setup_with_sensors(
-    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, **sensors
+async def setup_with_status(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    controls: dict | None = None,
+    **sensors,
 ) -> None:
     login_accepted(aioclient_mock)
     summary(aioclient_mock)
-    status(aioclient_mock, status_json(sensors=sensors))
+    status(aioclient_mock, status_json(controls=controls, sensors=sensors))
     await setup_entry(hass)
 
 
@@ -514,14 +517,14 @@ async def setup_with_sensors(
         (5, 3, HVACAction.IDLE),  # big clean: burning off the last pellets
         (5, 4, HVACAction.IDLE),
         (11, 0, HVACAction.HEATING),  # split-log check
-        (50, 0, HVACAction.HEATING),
+        (50, 0, HVACAction.HEATING),  # split-log check too
         (20, 0, HVACAction.HEATING),  # split-log mode
     ],
 )
 async def test_the_action_is_heating_only_while_the_stove_is_burning(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, main, sub, action
 ) -> None:
-    await setup_with_sensors(
+    await setup_with_status(
         hass, aioclient_mock, statusMainState=main, statusSubState=sub
     )
 
@@ -532,17 +535,13 @@ async def test_the_action_is_heating_only_while_the_stove_is_burning(
 async def test_bake_mode_is_heating(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, oven
 ) -> None:
-    login_accepted(aioclient_mock)
-    summary(aioclient_mock)
-    status(
+    await setup_with_status(
+        hass,
         aioclient_mock,
-        status_json(
-            controls={"operatingMode": 3, "bakeTemperature": "200"},
-            sensors={"statusMainState": 4, "inputBakeTemperature": oven},
-        ),
+        {"operatingMode": 3, "bakeTemperature": "200"},
+        statusMainState=4,
+        inputBakeTemperature=oven,
     )
-
-    await setup_entry(hass)
 
     assert hass.states.get(CLIMATE).attributes["hvac_action"] == HVACAction.HEATING
 
@@ -561,31 +560,35 @@ async def test_frost_protection_is_judged_from_the_state_beneath_it(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, main, sub, action
 ) -> None:
     # Switched off, but a frost-protection run is under way.
-    login_accepted(aioclient_mock)
-    summary(aioclient_mock)
-    status(
+    await setup_with_status(
+        hass,
         aioclient_mock,
-        status_json(
-            controls={"onOff": False},
-            sensors={
-                "statusFrostStarted": True,
-                "statusMainState": main,
-                "statusSubState": sub,
-            },
-        ),
+        {"onOff": False},
+        statusFrostStarted=True,
+        statusMainState=main,
+        statusSubState=sub,
     )
-
-    await setup_entry(hass)
 
     state = hass.states.get(CLIMATE)
     assert state.state == HVACMode.OFF
     assert state.attributes["hvac_action"] == action
 
 
+@pytest.mark.parametrize(("main", "sub"), [(2, 2), (4, 3), (1, 3)])
+async def test_the_action_is_off_when_switched_off_whatever_the_state(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, main, sub
+) -> None:
+    await setup_with_status(
+        hass, aioclient_mock, {"onOff": False}, statusMainState=main, statusSubState=sub
+    )
+
+    assert hass.states.get(CLIMATE).attributes["hvac_action"] == HVACAction.OFF
+
+
 async def test_the_action_is_off_when_the_stove_says_off_while_switched_on(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    await setup_with_sensors(hass, aioclient_mock, statusMainState=1, statusSubState=0)
+    await setup_with_status(hass, aioclient_mock, statusMainState=1, statusSubState=0)
 
     state = hass.states.get(CLIMATE)
     assert state.state == HVACMode.HEAT
@@ -599,7 +602,7 @@ async def test_an_unknown_state_is_idle_and_logged_for_capture(
 ) -> None:
     caplog.set_level(logging.DEBUG, logger="custom_components.firenet")
 
-    await setup_with_sensors(hass, aioclient_mock, statusMainState=9, statusSubState=7)
+    await setup_with_status(hass, aioclient_mock, statusMainState=9, statusSubState=7)
 
     assert hass.states.get(CLIMATE).attributes["hvac_action"] == HVACAction.IDLE
     assert "main/sub state 9/7" in caplog.text

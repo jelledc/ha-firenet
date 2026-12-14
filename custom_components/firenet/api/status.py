@@ -162,9 +162,7 @@ class StoveStatus:
     on: bool
     operating_mode: OperatingMode | None
     target_temperature: float | None
-    # What the stove page shows: frost protection, or else the phase.
-    state: StoveState | None
-    # What the stove is doing, even during frost protection.
+    # The stove state, even during frost protection, which hides it from `state`.
     phase: StoveState | None
     frost_protection_running: bool
     pellet_consumption: int | None
@@ -186,7 +184,6 @@ class StoveStatus:
             on=controls.get("onOff") is True,
             operating_mode=parse_operating_mode(controls.get("operatingMode")),
             target_temperature=parse_temperature(controls.get("targetTemperature")),
-            state=StoveState.FROST_PROTECTION if frost_protection_running else phase,
             phase=phase,
             frost_protection_running=frost_protection_running,
             pellet_consumption=parse_int(sensors.get("parameterFeedRateTotal")),
@@ -197,3 +194,10 @@ class StoveStatus:
             controls=dict(controls),
             sensors=dict(sensors),
         )
+
+    @property
+    def state(self) -> StoveState | None:
+        """What RIKA's page shows: frost protection while a run is under way."""
+        if self.frost_protection_running:
+            return StoveState.FROST_PROTECTION
+        return self.phase

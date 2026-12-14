@@ -9,7 +9,7 @@ The stove has been told to heat, from its panel, the Firenet app or Home Assista
 _Avoid_: Running, active
 
 **Stove state**:
-The phase the stove reports it is in (standby, ignition, running, burn-off, clean, …), named as RIKA's own web page names it.
+The phase the stove reports it is in (standby, ignition, running, burn-off, clean, …), named as RIKA's own web page names it. While a frost-protection run is under way, RIKA's page shows "frost protection" in its place, but the stove state underneath carries on.
 _Avoid_: Status (that's the whole reading), mode
 
 **Burning**:

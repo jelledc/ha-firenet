@@ -79,9 +79,8 @@ class FirenetClimate(FirenetEntity, ClimateEntity):
     def hvac_action(self) -> HVACAction:
         """Heating only while the stove is burning, so the graph shades the fire."""
         status = self.coordinator.data
-        if not (status.on or status.frost_protection_running):
-            return HVACAction.OFF
-        if status.phase == StoveState.OFF:
+        switched_off = not (status.on or status.frost_protection_running)
+        if switched_off or status.phase == StoveState.OFF:
             return HVACAction.OFF
         if status.phase is not None and status.phase.burning:
             return HVACAction.HEATING
