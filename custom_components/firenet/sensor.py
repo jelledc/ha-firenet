@@ -80,6 +80,10 @@ async def async_setup_entry(
     async_add_entities(
         FirenetSensor(coordinator, description) for description in SENSORS
     )
+    # PROTOTYPE (prototype/all-fields): one sensor per raw /status field.
+    from .prototype_raw_fields import async_setup_raw_fields
+
+    async_setup_raw_fields(coordinator, entry, async_add_entities)
 
 
 class FirenetSensor(FirenetEntity, SensorEntity):

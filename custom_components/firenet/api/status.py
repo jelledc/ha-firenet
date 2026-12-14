@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import IntEnum, StrEnum
 from typing import Any
 
@@ -147,6 +147,8 @@ class StoveStatus:
     setback_temperature: float | None
     controls: Mapping[str, Any]
     sensors: Mapping[str, Any]
+    # PROTOTYPE (prototype/all-fields): the whole /status body, for the raw sensors.
+    raw: Mapping[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_json(cls, body: Mapping[str, Any]) -> StoveStatus:
@@ -165,4 +167,5 @@ class StoveStatus:
             setback_temperature=parse_temperature(controls.get("setBackTemperature")),
             controls=dict(controls),
             sensors=dict(sensors),
+            raw=dict(body),
         )
