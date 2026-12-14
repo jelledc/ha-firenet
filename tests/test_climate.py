@@ -1,6 +1,7 @@
 """The stove's thermostat, and the write path every control goes through."""
 
 import asyncio
+import logging
 
 import aiohttp
 import pytest
@@ -11,6 +12,7 @@ from homeassistant.components.climate import (
     SERVICE_SET_PRESET_MODE,
     SERVICE_SET_TEMPERATURE,
     ClimateEntityFeature,
+    HVACAction,
     HVACMode,
 )
 from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN
@@ -493,3 +495,111 @@ async def test_a_target_temperature_outside_14_to_28_is_refused(
         await set_temperature(hass, temperature)
 
     assert posted_controls(aioclient_mock) == []
+
+
+async def setup_with_sensors(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, **sensors
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(aioclient_mock, status_json(sensors=sensors))
+    await setup_entry(hass)
+
+
+# The owner's stove covers the rest (tests/test_owner_stove.py).
+@pytest.mark.parametrize(
+    ("main", "sub", "action"),
+    [
+        (1, 2, HVACAction.IDLE),  # external request
+        (5, 3, HVACAction.IDLE),  # big clean: burning off the last pellets
+        (5, 4, HVACAction.IDLE),
+        (11, 0, HVACAction.HEATING),  # split-log check
+        (50, 0, HVACAction.HEATING),
+        (20, 0, HVACAction.HEATING),  # split-log mode
+    ],
+)
+async def test_the_action_is_heating_only_while_the_stove_is_burning(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, main, sub, action
+) -> None:
+    await setup_with_sensors(
+        hass, aioclient_mock, statusMainState=main, statusSubState=sub
+    )
+
+    assert hass.states.get(CLIMATE).attributes["hvac_action"] == action
+
+
+@pytest.mark.parametrize("oven", ["195", "100"])  # baking, heating up
+async def test_bake_mode_is_heating(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, oven
+) -> None:
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(
+        aioclient_mock,
+        status_json(
+            controls={"operatingMode": 3, "bakeTemperature": "200"},
+            sensors={"statusMainState": 4, "inputBakeTemperature": oven},
+        ),
+    )
+
+    await setup_entry(hass)
+
+    assert hass.states.get(CLIMATE).attributes["hvac_action"] == HVACAction.HEATING
+
+
+@pytest.mark.parametrize(
+    ("main", "sub", "action"),
+    [
+        (2, 2, HVACAction.HEATING),  # ignition
+        (4, 3, HVACAction.HEATING),  # running
+        (1, 3, HVACAction.IDLE),  # standby
+        (6, 1, HVACAction.IDLE),  # burn-off
+        (1, 0, HVACAction.OFF),  # the stove's own state says off
+    ],
+)
+async def test_frost_protection_is_judged_from_the_state_beneath_it(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, main, sub, action
+) -> None:
+    # Switched off, but a frost-protection run is under way.
+    login_accepted(aioclient_mock)
+    summary(aioclient_mock)
+    status(
+        aioclient_mock,
+        status_json(
+            controls={"onOff": False},
+            sensors={
+                "statusFrostStarted": True,
+                "statusMainState": main,
+                "statusSubState": sub,
+            },
+        ),
+    )
+
+    await setup_entry(hass)
+
+    state = hass.states.get(CLIMATE)
+    assert state.state == HVACMode.OFF
+    assert state.attributes["hvac_action"] == action
+
+
+async def test_the_action_is_off_when_the_stove_says_off_while_switched_on(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    await setup_with_sensors(hass, aioclient_mock, statusMainState=1, statusSubState=0)
+
+    state = hass.states.get(CLIMATE)
+    assert state.state == HVACMode.HEAT
+    assert state.attributes["hvac_action"] == HVACAction.OFF
+
+
+async def test_an_unknown_state_is_idle_and_logged_for_capture(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG, logger="custom_components.firenet")
+
+    await setup_with_sensors(hass, aioclient_mock, statusMainState=9, statusSubState=7)
+
+    assert hass.states.get(CLIMATE).attributes["hvac_action"] == HVACAction.IDLE
+    assert "main/sub state 9/7" in caplog.text

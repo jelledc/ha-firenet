@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 from typing import Any
+
+_LOGGER = logging.getLogger(__name__)
 
 # Firenet sends "1024" for a temperature it has no sensor or setting for.
 NO_VALUE = 1024
@@ -70,6 +73,23 @@ class StoveState(StrEnum):
     SPLIT_LOG_CHECK = "split_log_check"
     SPLIT_LOG_MODE = "split_log_mode"
 
+    @property
+    def burning(self) -> bool:
+        """The stove has a fire it is feeding (see GLOSSARY.md)."""
+        return self in _BURNING
+
+
+_BURNING = {
+    StoveState.IGNITION,
+    StoveState.STARTING_UP,
+    StoveState.RUNNING,
+    StoveState.HEATING_UP,
+    StoveState.BAKING,
+    StoveState.CLEAN,
+    StoveState.SPLIT_LOG_CHECK,
+    StoveState.SPLIT_LOG_MODE,
+}
+
 
 _IDLE_SUB_STATES = {
     0: StoveState.OFF,
@@ -90,24 +110,27 @@ _MAIN_STATES = {
 _BAKING_MARGIN = 10
 
 
-def stove_state(
+def stove_phase(
     controls: Mapping[str, Any], sensors: Mapping[str, Any]
 ) -> StoveState | None:
     """RIKA's web-page algorithm over statusMainState / statusSubState.
 
+    Leaves frost protection out: the phase is what happens underneath it.
     None for a combination the algorithm doesn't name.
     """
-    if sensors.get("statusFrostStarted") is True:
-        return StoveState.FROST_PROTECTION
     main = parse_int(sensors.get("statusMainState"))
     sub = parse_int(sensors.get("statusSubState"))
     if main == 4:
         return _running_state(controls, sensors)
     if main == 1:
-        return _IDLE_SUB_STATES.get(sub)
-    if main == 5:
-        return StoveState.BIG_CLEAN if sub in (3, 4) else StoveState.CLEAN
-    return _MAIN_STATES.get(main)
+        phase = _IDLE_SUB_STATES.get(sub)
+    elif main == 5:
+        phase = StoveState.BIG_CLEAN if sub in (3, 4) else StoveState.CLEAN
+    else:
+        phase = _MAIN_STATES.get(main)
+    if phase is None:
+        _LOGGER.debug("No stove state for main/sub state %s/%s", main, sub)
+    return phase
 
 
 def _running_state(
@@ -139,7 +162,11 @@ class StoveStatus:
     on: bool
     operating_mode: OperatingMode | None
     target_temperature: float | None
+    # What the stove page shows: frost protection, or else the phase.
     state: StoveState | None
+    # What the stove is doing, even during frost protection.
+    phase: StoveState | None
+    frost_protection_running: bool
     pellet_consumption: int | None
     runtime: int | None
     error_code: int | None
@@ -152,12 +179,16 @@ class StoveStatus:
     def from_json(cls, body: Mapping[str, Any]) -> StoveStatus:
         controls = body.get("controls") or {}
         sensors = body.get("sensors") or {}
+        phase = stove_phase(controls, sensors)
+        frost_protection_running = sensors.get("statusFrostStarted") is True
         return cls(
             room_temperature=parse_temperature(sensors.get("inputRoomTemperature")),
             on=controls.get("onOff") is True,
             operating_mode=parse_operating_mode(controls.get("operatingMode")),
             target_temperature=parse_temperature(controls.get("targetTemperature")),
-            state=stove_state(controls, sensors),
+            state=StoveState.FROST_PROTECTION if frost_protection_running else phase,
+            phase=phase,
+            frost_protection_running=frost_protection_running,
             pellet_consumption=parse_int(sensors.get("parameterFeedRateTotal")),
             runtime=parse_int(sensors.get("parameterRuntimePellets")),
             error_code=parse_int(sensors.get("statusError")),
