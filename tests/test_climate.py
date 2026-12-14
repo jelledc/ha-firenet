@@ -26,7 +26,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceNotSupported
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import translation
+from homeassistant.helpers import icon, translation
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
     AiohttpClientMockResponse,
@@ -369,6 +369,24 @@ async def test_presets_carry_firenets_labels(
         preset: translations.get(f"{prefix}.state.{preset}")
         for preset in hass.states.get(CLIMATE).attributes["preset_modes"]
     } == labels
+
+
+async def test_presets_carry_their_icons(hass: HomeAssistant, firenet) -> None:
+    await setup_entry(hass)
+
+    icons = await icon.async_get_icons(hass, "entity", {DOMAIN})
+
+    preset_icons = icons[DOMAIN]["climate"]["climate"]["state_attributes"][
+        "preset_mode"
+    ]["state"]
+    assert {
+        preset: preset_icons.get(preset)
+        for preset in hass.states.get(CLIMATE).attributes["preset_modes"]
+    } == {
+        "manual": "mdi:hand-back-right",
+        "automatic": "mdi:calendar-clock",
+        "comfort": "mdi:sofa",
+    }
 
 
 async def setup_in_mode(
